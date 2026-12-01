@@ -10,6 +10,13 @@
   status = 301
   force = true
 
+# http://www would otherwise take two hops (http -> https://www -> https://writescholar.com).
+[[redirects]]
+  from = "http://www.writescholar.com/*"
+  to = "https://writescholar.com/:splat"
+  status = 301
+  force = true
+
 # Canonical URL aliases (301 before SPA) — matches src/utils/seo.ts PATH_ALIASES
 [[redirects]]
   from = "/compare"
