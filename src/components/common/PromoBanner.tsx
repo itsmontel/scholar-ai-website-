@@ -98,7 +98,7 @@ export default function PromoBanner({
       className={
         isGold
           ? 'relative overflow-hidden border-b-2 border-[#D4A300] bg-[#FFC800]'
-          : 'relative z-30 overflow-hidden border-b-2 border-[#7733B5] bg-gradient-to-r from-[#A560E8] via-[#8A48C7] to-[#7733B5]'
+          : 'sticky top-0 z-40 overflow-hidden border-b-2 border-[#7733B5] bg-gradient-to-r from-[#A560E8] via-[#8A48C7] to-[#7733B5]'
       }
     >
       {!isGold && (

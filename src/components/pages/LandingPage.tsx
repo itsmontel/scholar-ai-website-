@@ -1366,8 +1366,11 @@ const LandingPage = ({ onNavigate: navigateRaw, user, onAuth }: LandingPageProps
 
   return (
     <>
-      {!user && <PromoBanner variant="gold" onCta={() => onNavigate('signup')} ctaLabel="Claim 50% off" />}
-      <Header onNavigate={onNavigate} user={user} sticky={true} currentPage="landing" opaqueHeader={false} />
+      {/* The offer banner and the header stay pinned together while the page scrolls. */}
+      <div className="sticky top-0 z-[120]">
+        {!user && <PromoBanner variant="gold" onCta={() => onNavigate('signup')} ctaLabel="Claim 50% off" />}
+        <Header onNavigate={onNavigate} user={user} sticky={true} currentPage="landing" opaqueHeader={false} />
+      </div>
       {/* Free for finals: hidden while the hero is on screen, then it
           slides in and stays pinned just under the header for the rest of
           the page (the same behaviour as the old gold offer bar). */}
