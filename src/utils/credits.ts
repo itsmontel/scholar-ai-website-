@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WELCOME_DISCOUNT_AT_SIGNUP, WELCOME_PROMO_CODE } from '../config/pricing';
 /**
  * Credit balance as returned by GET /subscriptions/usage (`credits`).
  * See backend/src/services/creditService.js.
@@ -242,7 +243,7 @@ export async function startPlanCheckout(planType: 'pro' | 'premium', newCustomer
       billingCycle: 'monthly',
       successUrl: `${origin}/dashboard?payment=success`,
       cancelUrl: `${origin}${window.location.pathname}`,
-      ...(newCustomer ? { promoCode: 'NEWCUSTOMER' } : {}),
+      ...(newCustomer && WELCOME_DISCOUNT_AT_SIGNUP ? { promoCode: WELCOME_PROMO_CODE } : {}),
     }),
   });
   const j = await res.json().catch(() => null);

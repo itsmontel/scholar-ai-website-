@@ -1,3 +1,4 @@
+import PromoBanner from '../common/PromoBanner';
 import { useState, useEffect, useMemo, lazy, Suspense, type ReactNode, type Dispatch, type SetStateAction } from 'react';
 import Header from '../common/Header';
 import Footer from '../common/Footer';
@@ -1365,6 +1366,7 @@ const LandingPage = ({ onNavigate: navigateRaw, user, onAuth }: LandingPageProps
 
   return (
     <>
+      {!user && <PromoBanner variant="gold" onCta={() => onNavigate('signup')} ctaLabel="Claim 50% off" />}
       <Header onNavigate={onNavigate} user={user} sticky={true} currentPage="landing" opaqueHeader={false} />
       {/* Free for finals: hidden while the hero is on screen, then it
           slides in and stays pinned just under the header for the rest of

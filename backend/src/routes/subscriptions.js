@@ -139,6 +139,10 @@ router.post('/create-checkout-session', authenticateToken, async (req, res) => {
     // check — anyone who has ever trialed or subscribed (even pre-tracking
     // legacy accounts) gets the code silently stripped so churned users
     // can't re-subscribe at the new-customer price.
+    // The offer has ended: nobody gets the welcome code after WELCOME_PROMO_ENDS_AT.
+    if (effectivePromoCode && WELCOME_PROMO_CODES.includes(effectivePromoCode.toUpperCase()) && !require('../config/welcomePromo').welcomePromoLive()) {
+      effectivePromoCode = null;
+    }
     if (effectivePromoCode && WELCOME_PROMO_CODES.includes(effectivePromoCode.toUpperCase())) {
       try {
         const trialEligibility = await subscriptionService.checkTrialEligibility(user.email);

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CREDIT_COSTS, FIRST_MONTH_PRICE, MONTHLY_CREDITS, STANDARD_MONTHLY_PRICE } from '../../config/pricing';
+import { CREDIT_COSTS, FIRST_MONTH_PRICE, MONTHLY_CREDITS, STANDARD_MONTHLY_PRICE, WELCOME_DISCOUNT_AT_SIGNUP } from '../../config/pricing';
 import { trackEvent } from '../../utils/analytics';
 import { isPaidCreditPlan, openCreditChoice, shortDate, startPlanCheckout, useCreditState, type CreditState } from '../../utils/credits';
 import { BTN_GREEN, BTN_PURPLE, BTN_WHITE, FONT } from '../landing/webStyle';
@@ -57,7 +57,7 @@ export function LowCreditsStrip() {
             }}
             className={`${paid ? BTN_PURPLE : BTN_GREEN} min-h-[48px] rounded-[14px] px-4 text-[15.5px]`}
           >
-            {paid ? 'See Premium' : `Go Pro, $${FIRST_MONTH_PRICE.pro} first month`}
+            {paid ? 'See Premium' : WELCOME_DISCOUNT_AT_SIGNUP ? `Go Pro, $${FIRST_MONTH_PRICE.pro} first month` : 'Go Pro'}
           </button>
         )}
         <button type="button" onClick={() => { track('top_up'); openCreditChoice({ source: 'strip' }); }} className={`${BTN_WHITE} min-h-[48px] rounded-[14px] px-4 text-[15.5px]`}>Top up</button>
@@ -104,7 +104,7 @@ export function ResultUpsell({ source }: { source: string }) {
           <div className="flex flex-col gap-2 rounded-[20px] border-[3px] border-[#FFC800] bg-white p-5 text-[#1C1917]">
             <span className="text-[20px] font-black">{paid ? 'Premium' : 'Pro'}</span>
             <p className="m-0 text-[15px] font-extrabold text-[#44403C]">{MONTHLY_CREDITS[plan]} credits every month{paid ? '' : ', unused ones roll over. Full reports, rewrites and one-click fixes'}.</p>
-            <p className="m-0 text-[24px] font-black">${paid ? STANDARD_MONTHLY_PRICE.premium : FIRST_MONTH_PRICE.pro} <span className="text-[15px] font-extrabold text-[#57534E]">{paid ? 'a month' : `first month, then $${STANDARD_MONTHLY_PRICE.pro}`}</span></p>
+            <p className="m-0 text-[24px] font-black">${paid ? STANDARD_MONTHLY_PRICE.premium : WELCOME_DISCOUNT_AT_SIGNUP ? FIRST_MONTH_PRICE.pro : STANDARD_MONTHLY_PRICE.pro} <span className="text-[15px] font-extrabold text-[#57534E]">{paid || !WELCOME_DISCOUNT_AT_SIGNUP ? 'a month' : `first month, then $${STANDARD_MONTHLY_PRICE.pro}`}</span></p>
             <button type="button" disabled={busy} onClick={async () => { trackEvent('credit_nudge_click', { where: `result_${source}`, how: plan }); setBusy(true); try { await startPlanCheckout(plan, !paid); } catch { setBusy(false); openCreditChoice({ source: `result_${source}`, need }); } }} className={`${BTN_GREEN} min-h-[54px] text-[17px]`}>{busy ? 'Opening checkout…' : paid ? 'See Premium' : 'Go Pro'}</button>
           </div>
         )}

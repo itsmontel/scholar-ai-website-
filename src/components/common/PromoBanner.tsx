@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   WELCOME_DISCOUNT_AT_SIGNUP,
   WELCOME_PROMO_CODE,
+  PROMO_ENDS_AT,
   TRIAL_DAYS,
   TRIAL_PRICE,
   LAUNCH_OFFER_ENABLED,
@@ -52,7 +53,26 @@ export default function PromoBanner({
     }
   });
 
-  if ((!WELCOME_DISCOUNT_AT_SIGNUP && !trialMode && !launchMode) || dismissed) return null;
+  // Time left until the offer really ends (PROMO_ENDS_AT); the banner goes when it does.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const endsAt = Date.parse(PROMO_ENDS_AT);
+  const msLeft = Number.isFinite(endsAt) ? endsAt - now : null;
+  const ended = !trialMode && !launchMode && msLeft != null && msLeft <= 0;
+  const timeLeft = msLeft == null || msLeft <= 0 ? null : (() => {
+    const h = Math.floor(msLeft / 3_600_000);
+    const d = Math.floor(h / 24);
+    const m = Math.floor((msLeft % 3_600_000) / 60_000);
+    return d >= 1 ? `${d}d ${h % 24}h left` : h >= 1 ? `${h}h ${m}m left` : `${m}m left`;
+  })();
+  const endDay = Number.isFinite(endsAt)
+    ? new Date(endsAt).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'America/Los_Angeles' })
+    : null;
+
+  if ((!WELCOME_DISCOUNT_AT_SIGNUP && !trialMode && !launchMode) || dismissed || ended) return null;
 
   const handleDismiss = () => {
     try {
@@ -112,8 +132,9 @@ export default function PromoBanner({
               </>
             ) : (
             <>
-            <span className={isGold ? 'text-[#5A4500]' : 'text-white'}>50% off</span>
-            {' '}your first month
+            <span className={accent}>Finals deal:</span>
+            {' '}<span className={isGold ? 'text-[#5A4500]' : 'text-white'}>50% off</span>
+            {' '}your first month of Pro or Premium
             {' '}
             <span
               className={
@@ -124,6 +145,12 @@ export default function PromoBanner({
             >
               {code}
             </span>
+            {timeLeft && (
+              <span className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-black tabular-nums ${isGold ? 'bg-[#3C3C3C] text-[#FFC800]' : 'bg-white/20 text-white'}`}>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+                {endDay ? `Ends ${endDay} · ` : ''}{timeLeft}
+              </span>
+            )}
             </>
             )}
           </p>

@@ -1241,8 +1241,10 @@ class EmailService {
 
                         <p style="margin: 0; font-size: 12.5px; font-weight: 600; color: ${EMAIL_COLORS.textMuted}; text-align: center; line-height: 1.55;">
                           ${hook.free
-                            ? 'Your free plan gives you 3 credits a month. Each one makes a study pack or grades an essay.'
-                            : `Pro starts at <strong style="color: ${EMAIL_COLORS.text};">$9.99 for your first month</strong> with the NEWCUSTOMER discount. Cancel anytime.`}
+                            ? 'Your free plan gives you 4 credits a month for study packs and essay grades.'
+                            : !require('../config/welcomePromo').welcomePromoLive()
+                              ? `Pro is $19.99 a month. Cancel anytime.`
+                              : `Pro starts at <strong style="color: ${EMAIL_COLORS.text};">$9.99 for your first month</strong> with the NEWCUSTOMER discount. Cancel anytime.`}
                         </p>
 
                         <p style="margin: 16px 0 0 0; font-size: 12px; font-weight: 600; color: ${EMAIL_COLORS.textMuted}; text-align: center; line-height: 1.5;">

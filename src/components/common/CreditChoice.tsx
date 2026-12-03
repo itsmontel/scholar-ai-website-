@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FIRST_MONTH_PRICE, MONTHLY_CREDITS, STANDARD_MONTHLY_PRICE, TOPUP_MONTHS, TOPUP_PACKS } from '../../config/pricing';
+import { FIRST_MONTH_PRICE, MONTHLY_CREDITS, STANDARD_MONTHLY_PRICE, TOPUP_MONTHS, TOPUP_PACKS, WELCOME_DISCOUNT_AT_SIGNUP } from '../../config/pricing';
 import { trackEvent } from '../../utils/analytics';
 import { buyTopUp, CREDIT_CHOICE_EVENT, isPaidCreditPlan, shortDate, startPlanCheckout, useCreditState } from '../../utils/credits';
 import { BTN_GREEN, BTN_WHITE, FONT } from '../landing/webStyle';
@@ -66,9 +66,9 @@ export default function CreditChoice() {
         <span className="text-[20px] font-black">{id === 'pro' ? 'Pro' : 'Premium'}</span>
         {badge && <span className="rounded-full bg-[#FFC800] px-2.5 py-1 text-[12.5px] font-black text-[#3A2A00]">{badge}</span>}
       </div>
-      <p className="m-0 text-[30px] font-black leading-none">${paid ? STANDARD_MONTHLY_PRICE[id] : FIRST_MONTH_PRICE[id]}<span className="text-[14px] font-extrabold text-[#57534E]"> {paid ? 'a month' : `first month, then $${STANDARD_MONTHLY_PRICE[id]}`}</span></p>
+      <p className="m-0 text-[30px] font-black leading-none">${paid || !WELCOME_DISCOUNT_AT_SIGNUP ? STANDARD_MONTHLY_PRICE[id] : FIRST_MONTH_PRICE[id]}<span className="text-[14px] font-extrabold text-[#57534E]"> {paid || !WELCOME_DISCOUNT_AT_SIGNUP ? 'a month' : `first month, then $${STANDARD_MONTHLY_PRICE[id]}`}</span></p>
       <p className="m-0 text-[15px] font-black text-[#2F6B00]">{MONTHLY_CREDITS[id]} credits a month</p>
-      <p className="m-0 text-[14px] font-extrabold text-[#57534E]">About {per(STANDARD_MONTHLY_PRICE[id], MONTHLY_CREDITS[id])} a credit{paid ? ', from today' : ' after the first month'}.</p>
+      <p className="m-0 text-[14px] font-extrabold text-[#57534E]">About {per(STANDARD_MONTHLY_PRICE[id], MONTHLY_CREDITS[id])} a credit{paid ? ', from today' : WELCOME_DISCOUNT_AT_SIGNUP ? ' after the first month' : ''}.</p>
       <p className="m-0 flex-1 text-[14px] font-bold text-[#44403C]">{note}</p>
       <button type="button" disabled={!!busy} onClick={() => go(id, () => startPlanCheckout(id, !paid))} className={`${hi ? BTN_GREEN : BTN_WHITE} min-h-[52px] text-[16.5px]`}>{busy === id ? 'Opening checkout…' : cta}</button>
     </div>

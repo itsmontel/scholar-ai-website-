@@ -36,10 +36,23 @@
 export const WELCOME_PROMO_CODE = 'NEWCUSTOMER';
 
 /**
- * Whether acquisition surfaces auto-apply WELCOME_PROMO_CODE.
- * true (since 2026-11-18): $19.99 struck through, $9.99 first month.
+ * When the 50%-off-first-month offer ends. It really ends then: prices go
+ * back to standard everywhere and the backend stops applying the code
+ * (WELCOME_PROMO_ENDS_AT on Railway must match). To run a new offer, set
+ * VITE_PROMO_ENDS_AT on Netlify (and the backend variable) and redeploy.
+ * Default: Sunday 6 December 2026, 11:59 pm Pacific.
  */
-export const WELCOME_DISCOUNT_AT_SIGNUP = true;
+export const PROMO_ENDS_AT: string =
+  (import.meta.env.VITE_PROMO_ENDS_AT as string | undefined) || '2026-12-07T07:59:59Z';
+
+/** True until PROMO_ENDS_AT. A missing or unreadable date means no end. */
+export function welcomePromoLive(now: number = Date.now()): boolean {
+  const end = Date.parse(PROMO_ENDS_AT);
+  return !Number.isFinite(end) || now <= end;
+}
+
+/** Whether acquisition surfaces show and auto-apply WELCOME_PROMO_CODE ($9.99 first month): only while the offer runs. */
+export const WELCOME_DISCOUNT_AT_SIGNUP = welcomePromoLive();
 
 /** First-month price per plan when the discount IS applied. */
 export const FIRST_MONTH_PRICE: Record<string, number> = { pro: 9.99, premium: 19.99 };
@@ -186,7 +199,7 @@ export function signupPromoCode(
 export function onboardingCheckoutPromo(
   billingCycle: 'monthly' | 'yearly' = 'monthly'
 ): { promoCode: string } | undefined {
-  if (billingCycle !== 'monthly') return undefined;
+  if (billingCycle !== 'monthly' || !WELCOME_DISCOUNT_AT_SIGNUP) return undefined;
   return { promoCode: WELCOME_PROMO_CODE };
 }
 
