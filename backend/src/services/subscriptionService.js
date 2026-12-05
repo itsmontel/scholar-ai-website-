@@ -1723,15 +1723,15 @@ const notifyPreviewFollowups = async () => {
               .maybeSingle();
             const results = latest?.analysis_results;
             if (results && typeof results === 'object') {
-              const { redactAnalysisPayload, isGradedFeedback, FREE_FULL_FLAG } = require('./analysisRedaction');
+              const { redactAnalysisPayload, isGradedFeedback } = require('./analysisRedaction');
               if (isGradedFeedback(latest.analysis_type)) {
                 const cut = redactAnalysisPayload(results);
                 report = {
                   score: typeof results.overall_score === 'number' ? Math.round(results.overall_score) : null,
                   grade: typeof results.grade_estimate === 'string' ? results.grade_estimate : null,
                   hidden: cut?.preview?.hidden || null,
-                  // The first free report is given in full: nothing is locked.
-                  full: results[FREE_FULL_FLAG] === true,
+                  // No free report is whole any more (analysisRedaction.js).
+                  full: false,
                 };
               }
             }

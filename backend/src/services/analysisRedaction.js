@@ -197,8 +197,8 @@ function listFrom(annotations, type) {
 /**
  * Was set on the saved analysis_results of a free account's first ever
  * essay grade between 2026-11-18 and 2026-12-05, when that one report was
- * given whole. Nothing sets it any more. Reports already marked stay
- * whole, because those students were told they would.
+ * given whole. Nothing sets it any more, and since 2026-12-05 it is
+ * ignored: a marked report is cut like any other free report.
  */
 const FREE_FULL_FLAG = 'ws_free_full';
 
@@ -209,7 +209,6 @@ const FREE_FULL_FLAG = 'ws_free_full';
  */
 function redactAnalysisPayload(payload) {
   if (!payload || typeof payload !== 'object') return payload;
-  if (payload[FREE_FULL_FLAG] === true) return payload;
   const annotations = Array.isArray(payload.annotations) ? payload.annotations : [];
 
   const { open, lockedMarks, hidden, end } = splitAnnotations(annotations);

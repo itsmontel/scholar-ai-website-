@@ -168,13 +168,12 @@ test('comments saved without a position are still counted and locked', () => {
   expect(r.preview.lockedMarks[0]).toEqual({ id: 'locked-2', startIndex: null, endIndex: null, text: 'quote 2' });
 });
 
-test('a report already marked whole (first grades before 5 December 2026) is never cut', () => {
+test('a report marked whole before 5 December 2026 is cut like any other', () => {
   const payload = { ...full, [FREE_FULL_FLAG]: true };
-  expect(redactAnalysisPayload(payload)).toBe(payload);
-  const row = { analysis_type: 'comprehensive', analysis_results: payload };
-  expect(redactAnalysisRow(row).analysis_results).toBe(payload);
-  // Without the mark the same report is a preview.
-  const cut = redactAnalysisPayload({ ...payload, [FREE_FULL_FLAG]: undefined });
+  const cut = redactAnalysisPayload(payload);
   expect(cut.isPreview).toBe(true);
-  expect(cut.annotations.length).toBeLessThan(full.annotations.length);
+  expect(cut.annotations).toHaveLength(2);
+  expect(cut.preview.hidden.total).toBe(4);
+  const row = { analysis_type: 'comprehensive', analysis_results: payload };
+  expect(redactAnalysisRow(row).analysis_results.annotations).toHaveLength(2);
 });
