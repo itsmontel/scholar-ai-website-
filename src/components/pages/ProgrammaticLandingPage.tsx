@@ -1211,7 +1211,7 @@ const ProgrammaticLandingPage = ({ config, onNavigate, user, onLogout }: Props) 
               {config.type === 'subject'
                 ? 'Paste this week’s notes and walk into the exam already knowing the material. See what is costing you marks before you hand the paper in. Your first grade each month is free.'
                 : config.type === 'landing'
-                  ? 'Paste your essay and get a grade, a rubric and line-by-line notes in about a minute. Your first report is free and complete, no card; Pro is $19.99/mo for the rewrites. Cancel anytime.'
+                  ? 'Paste your essay and get an estimated grade, a score out of 100 and comments on your essay in about a minute. Your grade is free, no card; Pro is $19.99/mo for every comment and the rewrites. Cancel anytime.'
                   : `${FREE_CREDITS} free credits a month, and a study pack costs 1 credit; Pro is $19.99/mo. Cancel anytime. WriteScholar takes your notes and turns them into the study tools you actually use.`}
             </p>
             <a

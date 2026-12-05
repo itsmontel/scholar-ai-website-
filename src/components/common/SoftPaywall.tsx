@@ -766,7 +766,9 @@ const SoftPaywall = ({
                 className="text-2xl sm:text-[1.85rem] font-extrabold text-[#3C3C3C] dark:text-stone-50 mb-2 leading-tight"
                 style={{ fontFamily: '"Nunito", system-ui, sans-serif' }}
               >
-                {essayUnlock
+                {essayUnlock?.locked
+                  ? <>See everything holding your {essayUnlock.grade ? `${essayUnlock.grade} ` : ''}essay back, {firstName}.</>
+                  : essayUnlock
                   ? <>You&apos;ve seen what to fix. Now let {planName} fix it, {firstName}.</>
                   : variant === 'postTutorial'
                     ? <>Get the grade you actually deserve, {firstName}.</>
@@ -798,14 +800,23 @@ const SoftPaywall = ({
             {essayUnlock && (
               <div className="mb-3 rounded-2xl border-2 border-[#A560E8]/30 bg-[#F3EAFF] dark:bg-[#A560E8]/12 px-4 py-3 text-center">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-[#8A48C7] dark:text-[#C9A0F0]">
-                  Waiting in your {essayUnlock.grade ? `${essayUnlock.grade} ` : ''}essay
+                  {essayUnlock.locked ? 'Locked on' : 'Waiting in'} your {essayUnlock.grade ? `${essayUnlock.grade} ` : ''}essay
                 </p>
                 <div className="mt-1.5 grid grid-cols-3 gap-2">
-                  {[
-                    { n: essayUnlock.notes, label: essayUnlock.notes === 1 ? 'rewrite ready' : 'rewrites ready' },
-                    { n: essayUnlock.sections, label: essayUnlock.sections === 1 ? 'rubric section' : 'rubric sections' },
-                    { n: essayUnlock.fixes, label: essayUnlock.fixes === 1 ? 'top fix' : 'top fixes' },
-                  ].map((item) => (
+                  {(essayUnlock.locked
+                    ? [
+                        { n: essayUnlock.notes, label: essayUnlock.notes === 1 ? 'comment locked' : 'comments locked' },
+                        (essayUnlock.concerns ?? 0) > 0
+                          ? { n: essayUnlock.concerns ?? 0, label: essayUnlock.concerns === 1 ? 'serious concern' : 'serious concerns' }
+                          : { n: essayUnlock.sections, label: essayUnlock.sections === 1 ? 'section score locked' : 'section scores locked' },
+                        { n: essayUnlock.fixes, label: essayUnlock.fixes === 1 ? 'top fix locked' : 'top fixes locked' },
+                      ]
+                    : [
+                        { n: essayUnlock.notes, label: essayUnlock.notes === 1 ? 'rewrite ready' : 'rewrites ready' },
+                        { n: essayUnlock.sections, label: essayUnlock.sections === 1 ? 'rubric section' : 'rubric sections' },
+                        { n: essayUnlock.fixes, label: essayUnlock.fixes === 1 ? 'top fix' : 'top fixes' },
+                      ]
+                  ).map((item) => (
                     <div key={item.label}>
                       <p className="text-xl font-extrabold tabular-nums text-[#3C3C3C] dark:text-stone-50 leading-none">{item.n}</p>
                       <p className="mt-0.5 text-[10.5px] font-bold text-stone-500 dark:text-stone-400 leading-tight">{item.label}</p>

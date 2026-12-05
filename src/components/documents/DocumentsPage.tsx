@@ -28,7 +28,7 @@ import FlashOfferBanner from '../common/FlashOfferBanner';
 import TodayHome from './TodayHome';
 import WelcomeQuestions, { shouldAskWelcome } from './WelcomeQuestions';
 import TryFlow, { type TryRequest } from '../landing/TryFlow';
-import { FreeReportUnlockBar, readFreePreview, type FreePreviewInfo } from '../common/FreePreviewDivider';
+import { FreeGradeHero, FreeReportUnlockBar, readFreePreview, type FreePreviewInfo } from '../common/FreePreviewDivider';
 import { FREE_GRADE_FLOW_KEY } from '../../config/pricing';
 import { useFlashOffer } from '../../hooks/useFlashOffer';
 import GenerationOverlay from '../common/GenerationOverlay';
@@ -720,7 +720,7 @@ function AnalyzePanel({
                 <h1 className="m-0 text-[28px] font-black leading-[1.05] tracking-[-0.02em] sm:text-[38px]">
                   What grade would this <span className="text-[#FFD84D]">get</span>?
                 </h1>
-                <p className="m-0 mt-1.5 text-[15px] font-bold text-[#F3EAFF] sm:text-[16.5px]">Paste your essay. You get an estimated grade, every rubric score and notes on your sentences.</p>
+                <p className="m-0 mt-1.5 text-[15px] font-bold text-[#F3EAFF] sm:text-[16.5px]">Paste your essay. You get an estimated grade, a score out of 100 and notes on your sentences.</p>
               </div>
             </div>
             <div className="rounded-[26px] border-b-[6px] border-[#D9C2F2] bg-white p-4 text-stone-900 shadow-[0_30px_50px_-22px_rgba(42,21,64,0.55)]">
@@ -2489,15 +2489,39 @@ function normalizeRubricRows(raw: unknown): NonNullable<AnalyzerResult['rubric']
             maxScore: typeof v?.maxScore === 'number' ? v.maxScore : typeof v?.max_score === 'number' ? v.max_score : undefined,
             feedback: typeof v?.feedback === 'string' ? v.feedback : undefined,
             bar: typeof v?.bar === 'number' ? v.bar : undefined,
+            scoreLocked: v?.scoreLocked === true,
+            feedbackLocked: v?.feedbackLocked === true,
+            previewRole: v?.previewRole,
           };
         })
       : [];
-  return rubricArr.map((r) => ({
-    category: String(r.category ?? 'Criterion'),
-    score: typeof r.score === 'number' ? r.score : undefined,
-    maxScore: typeof r.maxScore === 'number' ? r.maxScore : undefined,
-    feedback: typeof r.feedback === 'string' ? r.feedback : undefined,
-    bar: typeof (r as { bar?: unknown }).bar === 'number' ? (r as { bar: number }).bar : undefined,
+  return rubricArr.map((r) => {
+    const x = r as { bar?: unknown; scoreLocked?: unknown; feedbackLocked?: unknown; previewRole?: unknown };
+    return {
+      category: String(r.category ?? 'Criterion'),
+      score: typeof r.score === 'number' ? r.score : undefined,
+      maxScore: typeof r.maxScore === 'number' ? r.maxScore : undefined,
+      feedback: typeof r.feedback === 'string' ? r.feedback : undefined,
+      bar: typeof x.bar === 'number' ? x.bar : undefined,
+      // Free report (analysisRedaction.js): which scores and feedback were held back.
+      scoreLocked: x.scoreLocked === true,
+      feedbackLocked: x.feedbackLocked === true,
+      role: x.previewRole === 'strongest' || x.previewRole === 'weakest' ? x.previewRole : undefined,
+    };
+  });
+}
+
+/** Free report: the comments the server held back, as neutral marks for the editor and the panel. */
+function lockedMarksFrom(preview: FreePreviewInfo | null): AnnotatorAnnotation[] {
+  return (preview?.lockedMarks ?? []).map((m) => ({
+    id: m.id,
+    type: 'improve' as const,
+    startIndex: m.startIndex ?? -1,
+    endIndex: m.endIndex ?? -1,
+    text: m.text,
+    comment: '',
+    suggestion: '',
+    locked: true,
   }));
 }
 
@@ -2541,6 +2565,7 @@ function DocumentEditorView({
   onUpgrade,
   analysesLeft,
   revisionsLocked,
+  freePreview,
   revisionPaywallAnn,
   onCloseRevisionPaywall,
   analyzeConfirmSignal,
@@ -2579,6 +2604,8 @@ function DocumentEditorView({
   onUpgrade: (source?: string) => void;
   analysesLeft: number | null;
   revisionsLocked: boolean;
+  /** Free report: what the server held back on this essay (null when nothing is cut). */
+  freePreview: FreePreviewInfo | null;
   revisionPaywallAnn: { text: string; suggestion: string } | null;
   onCloseRevisionPaywall: () => void;
   /** Bump to open the analyze-confirm modal from outside the editor
@@ -2711,16 +2738,22 @@ function DocumentEditorView({
   // suggestion) so the AnalyzerHighlights extension can power
   // hover tooltips + Apply revisions without a separate lookup.
   const editorAnnotations = useMemo<AnnotatorAnnotation[] | undefined>(
-    () => analyzerResult?.annotations?.map((a) => ({
-      id: a.id,
-      type: normalizeAnnotationType(a.type),
-      startIndex: a.startIndex,
-      endIndex: a.endIndex,
-      text: a.text,
-      comment: a.comment,
-      suggestion: a.suggestion,
-      locked: a.locked,
-    })),
+    () => analyzerResult?.annotations
+      ? [
+          ...analyzerResult.annotations.map((a) => ({
+            id: a.id,
+            type: normalizeAnnotationType(a.type),
+            startIndex: a.startIndex,
+            endIndex: a.endIndex,
+            text: a.text,
+            comment: a.comment,
+            suggestion: a.suggestion,
+            locked: a.locked,
+          })),
+          // Free report: the held-back comments, drawn as neutral dashed marks.
+          ...(analyzerResult.lockedMarks ?? []),
+        ]
+      : undefined,
     [analyzerResult],
   );
 
@@ -2747,7 +2780,9 @@ function DocumentEditorView({
   // positions). Returns null when nothing's hovered.
   const hoveredAnnotation = useMemo(() => {
     if (!hoverAnnotationId || !analyzerResult?.annotations) return null;
-    return analyzerResult.annotations.find((a) => a.id === hoverAnnotationId) ?? null;
+    return analyzerResult.annotations.find((a) => a.id === hoverAnnotationId)
+      ?? analyzerResult.lockedMarks?.find((a) => a.id === hoverAnnotationId)
+      ?? null;
   }, [hoverAnnotationId, analyzerResult]);
 
   // When the analyzer panel is open we shift to a side-by-side
@@ -2778,7 +2813,7 @@ function DocumentEditorView({
           <I.ArrowL />
           All documents
         </button>
-        {analyzerResult && (
+        {analyzerResult && !revisionsLocked && (
           <div
             role="tablist"
             aria-label="Document view"
@@ -2814,6 +2849,15 @@ function DocumentEditorView({
         )}
       </div>
 
+      {/* Free report: the grade, what is locked on this essay, and the one big button. */}
+      {revisionsLocked && freePreview && analyzerResult && !analyzerLoading && (
+        <FreeGradeHero
+          info={freePreview}
+          grade={analyzerResult.gradeEstimate}
+          score={analyzerResult.overallScore}
+          onUnlock={() => onUpgrade('grade_hero')}
+        />
+      )}
       {editorMode === 'report' && analyzerResult && (
         <AnalysisReportView
           title={title}
@@ -3043,6 +3087,7 @@ function DocumentEditorView({
               appliedAnnotationIds={appliedAnnotationIds}
               applyingAnnotationId={applyingAnnotationId}
               revisionsLocked={revisionsLocked}
+              preview={freePreview}
               onUpgrade={onUpgrade}
             />
           </aside>
@@ -3094,7 +3139,7 @@ function DocumentEditorView({
 
                 {revisionsLocked && !noAnalysesLeft && (
                   <p className="mx-auto mt-4 max-w-[16rem] text-[11.5px] font-medium text-stone-400 dark:text-stone-500 leading-relaxed">
-                    After your first report, a free grade shows your score, every rubric score and full feedback on the first part of your essay. The rest of the feedback, the rewrites and one-click fixes unlock on Pro.{' '}
+                    A free grade shows your grade, your score and a few of the comments on your essay. The rest of the comments, the section scores, the rewrites and one-click fixes unlock on Pro.{' '}
                     <button
                       type="button"
                       onClick={() => onUpgrade('analyze_intro')}
@@ -3107,7 +3152,7 @@ function DocumentEditorView({
                 {typeof analysesLeft === 'number' && analysesLeft >= 0 && !noAnalysesLeft && (
                   <p className="mt-3 text-[11px] font-bold text-stone-400 dark:text-stone-500 tabular-nums">
                     {revisionsLocked
-                      ? `${analysesLeft} free ${analysesLeft === 1 ? 'credit' : 'credits'} left · 1 per essay`
+                      ? `${analysesLeft} free ${analysesLeft === 1 ? 'credit' : 'credits'} left · 2 per essay`
                       : `${analysesLeft} ${analysesLeft === 1 ? 'credit' : 'credits'} left`}
                   </p>
                 )}
@@ -3131,29 +3176,22 @@ function DocumentEditorView({
             transform: 'translateY(-100%)',
           }}
         >
-          {revisionsLocked || hoveredAnnotation.locked ? (
+          {hoveredAnnotation.locked ? (
             <>
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#FFC800]">
-                <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
+              <p className="inline-flex items-center gap-1.5 text-[13px] font-extrabold text-[#FFC800]">
+                <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24" aria-hidden>
                   <rect x="5" y="11" width="14" height="9" rx="2" />
                   <path strokeLinecap="round" d="M8 11V8a4 4 0 0 1 8 0v3" />
                 </svg>
-                {hoveredAnnotation.type === 'strong' ? 'Strength' : hoveredAnnotation.type === 'improve' ? 'Needs improvement' : 'Concern'}
+                Comment locked
               </p>
-              <p className="mt-1 text-[12px] font-bold leading-snug text-white/90 blur-[4px] select-none" aria-hidden>
-                {hoveredAnnotation.type === 'strong'
-                  ? 'This works because it makes the point clearly and ties it back to your argument.'
-                  : 'A marker would pull you up here. This is what is wrong, and the exact change that fixes it.'}
-              </p>
-              <p className="mt-1.5 text-[12px] font-bold leading-snug text-white">
-                {hoveredAnnotation.type === 'strong'
-                  ? 'See why this line works so you can do it again.'
-                  : 'See what a marker would say here, and fix it in one click.'}
+              <p className="mt-1 text-[13.5px] font-bold leading-snug text-white">
+                There is a comment on this line. Unlock it to see what it says and get the rewrite.
               </p>
               <button
                 type="button"
                 onClick={() => onUpgrade('highlight_hover')}
-                className="mt-2.5 w-full rounded-xl bg-[#FFC800] hover:bg-[#F0BC00] px-3 py-2 text-[11px] font-extrabold uppercase tracking-wide text-[#5A4500] border-2 border-b-[3px] border-[#D4A300] active:border-b-2 active:translate-y-px transition-all"
+                className="mt-2.5 w-full rounded-xl bg-[#58CC02] hover:bg-[#61E002] px-3 py-2.5 text-[14px] font-black text-white border-2 border-b-4 border-[#46A302] active:border-b-2 active:translate-y-px transition-all"
               >
                 Unlock this comment
               </button>
@@ -3167,6 +3205,15 @@ function DocumentEditorView({
                 <p className="mt-1.5 pt-1.5 border-t border-white/15 text-[11px] leading-snug">
                   <span className="font-extrabold text-[#FFC800]">Try:</span> {hoveredAnnotation.suggestion}
                 </p>
+              )}
+              {revisionsLocked && hoveredAnnotation.type !== 'strong' && (
+                <button
+                  type="button"
+                  onClick={() => onUpgrade('highlight_rewrite')}
+                  className="mt-2 w-full rounded-xl bg-white/15 hover:bg-white/25 px-3 py-2 text-[12.5px] font-extrabold text-white transition-colors"
+                >
+                  Rewrite this line for me · Pro
+                </button>
               )}
             </>
           )}
@@ -3200,6 +3247,7 @@ function DocumentEditorView({
               appliedAnnotationIds={appliedAnnotationIds}
               applyingAnnotationId={applyingAnnotationId}
               revisionsLocked={revisionsLocked}
+              preview={freePreview}
               onUpgrade={onUpgrade}
             />
           </div>
@@ -4415,12 +4463,10 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
       // path. Normalise into the AnalyzerResult shape the panel
       // wants.
       const payload = json?.data ?? json;
-      // Free tier: every annotation is visible as a color, but the
-      // comment / suggested fix stay locked. Paid users lock nothing.
-      const annotations = normalizeAnnotations(payload?.annotations).map((a) => ({
-        ...a,
-        locked: !isPaidPlan(user),
-      }));
+      // A free report arrives already cut by the server: these are the
+      // comments it left open, and `preview` lists where the rest sit.
+      const annotations = normalizeAnnotations(payload?.annotations).map((a) => ({ ...a, locked: false }));
+      const freePreview = isPaidPlan(user) ? null : readFreePreview(payload?.preview);
       const rubricRaw = payload?.grade_rubric ?? payload?.rubric ?? [];
       setAnalyzerResult({
         annotations,
@@ -4431,8 +4477,9 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
         comprehensiveText: extractComprehensiveText(payload as Record<string, unknown>),
         rubric: normalizeRubricRows(rubricRaw),
         lockedTopSuggestions: lockedTopSuggestionCount(payload),
+        lockedMarks: lockedMarksFrom(freePreview),
       });
-      setAnalyzerPreview(isPaidPlan(user) ? null : readFreePreview(payload?.preview));
+      setAnalyzerPreview(freePreview);
       persistLastAnalysisGradingStyle(gradingStyle);
       try { localStorage.setItem('writescholar_editor_citation_style', citationStyle); } catch { /* noop */ }
       trackEvent('preview_ran', { feature: 'analysis', annotations: annotations.length });
@@ -4451,7 +4498,7 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
       if (!isPaidPlan(user)) {
         trackEvent('lock_viewed', {
           feature: 'analysis',
-          locked: annotations.filter((a) => a.locked).length,
+          locked: freePreview?.hidden.total ?? 0,
         });
       }
       // Soft paywall is NOT shown here — it fires once a free user
@@ -4748,10 +4795,8 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
           ar.gradeRubric != null ||
           typeof ar.result === 'string';
         if (!hasPayload) return;
-        const annotations = normalizeAnnotations(ar.annotations).map((a) => ({
-          ...a,
-          locked: !isPaidPlan(user),
-        }));
+        const annotations = normalizeAnnotations(ar.annotations).map((a) => ({ ...a, locked: false }));
+        const freePreview = isPaidPlan(user) ? null : readFreePreview(ar.preview);
         if (cancelled) return;
         setAnalyzerResult({
           annotations,
@@ -4762,8 +4807,9 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
           comprehensiveText: extractComprehensiveText(ar),
           rubric: normalizeRubricRows(ar.grade_rubric ?? ar.gradeRubric),
           lockedTopSuggestions: lockedTopSuggestionCount(ar),
+          lockedMarks: lockedMarksFrom(freePreview),
         });
-        setAnalyzerPreview(isPaidPlan(user) ? null : readFreePreview(ar.preview));
+        setAnalyzerPreview(freePreview);
         // Restore which revisions were already applied (+ the original
         // text needed to revert) so refresh / another device keeps the
         // "Revert" state. Prefer the server copy (ws_revision_cache,
@@ -4829,13 +4875,24 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
   // What this essay's free preview is holding back — named on the paywall.
   const essayUnlock = useMemo<EssayUnlockSummary | null>(() => {
     if (!analyzerResult || paidPlan) return null;
+    // A free report cut by the server: name what it is holding back.
+    if (analyzerPreview) {
+      return {
+        locked: true,
+        notes: analyzerPreview.hidden.total,
+        concerns: analyzerPreview.hidden.concern,
+        sections: analyzerPreview.rubricScoresLocked,
+        fixes: analyzerPreview.topSuggestionsLocked,
+        grade: analyzerResult.gradeEstimate ?? null,
+      };
+    }
     return {
       notes: analyzerResult.annotations.length,
       sections: analyzerResult.rubric?.length ?? 0,
       fixes: analyzerResult.lockedTopSuggestions ?? 0,
       grade: analyzerResult.gradeEstimate ?? null,
     };
-  }, [analyzerResult, paidPlan]);
+  }, [analyzerResult, analyzerPreview, paidPlan]);
 
   // A reopened report starts with its "comments locked" bar showing again.
   useEffect(() => {
@@ -4844,7 +4901,7 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
 
   // Report paywall: open it once per essay per session, either when a free
   // user has read their marked-up essay to the last line, or after 20
-  // seconds on a report that has locked comments (only the first quarter
+  // seconds on a report that has locked comments (only a few are open
   // is marked now, so most readers never reach the last line). A short
   // essay that already fits on screen waits until they have had a moment
   // with the highlights. Shares its "already offered" marker with the
@@ -5019,14 +5076,15 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
           }}
           analysesLeft={analysesLeft}
           revisionsLocked={!isPaidPlan(user)}
+          freePreview={paidPlan ? null : analyzerPreview}
           revisionPaywallAnn={revisionPaywallAnn}
           onCloseRevisionPaywall={() => setRevisionPaywallAnn(null)}
           analyzeConfirmSignal={analyzeConfirmSignal}
         />
         <GenerationOverlay open={analyzerLoading} variant="analyze" />
-        {/* Free report reopened from the Library: the same pinned
-            "comments locked" bar as the first report page. */}
-        {analyzerResult && analyzerPreview && !paidPlan && !unlockBarDismissed && !showSoftPaywall && !analyzerLoading && (
+        {/* Free report with the feedback panel closed: its unlock button
+            is gone from the screen, so pin one to the bottom instead. */}
+        {analyzerResult && analyzerPreview && !analyzerOpen && !paidPlan && !unlockBarDismissed && !showSoftPaywall && !analyzerLoading && (
           <FreeReportUnlockBar
             info={analyzerPreview}
             onUnlock={() => {

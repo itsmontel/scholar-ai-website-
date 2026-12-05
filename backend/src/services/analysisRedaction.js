@@ -1,34 +1,39 @@
 /**
- * Free report of an essay analysis.
+ * Free report of an essay analysis: a taste, not the report.
  *
- * A free grade shows the first quarter of the essay exactly as Pro sees
- * it: every highlight and comment there. The rest of the essay comes back
- * with no highlights at all; only the counts of what is hidden there
- * (serious concerns, needs work, strong points) are sent, so the page can
- * say what Pro unlocks. Also for everyone free:
+ * A free grade has to prove the grader read this essay and leave the
+ * student wanting the rest. So a free account gets:
  *
  *   - the grade and the /100 score, whole (the landing page promises them)
- *   - every rubric score; the written feedback on the first 2 sections only
- *   - the first top suggestion only
- *   - the written analysis cut to its opening part
- *   - no rewrites, no rubric check, no export (as before)
+ *   - up to 3 comments in full, never more than a third of them, and no
+ *     serious concern while anything else can be shown
+ *   - where every other comment sits in the essay, with no colour and no
+ *     wording (`preview.lockedMarks`), and how many of each kind there are
+ *   - the score of the strongest and the weakest rubric section; written
+ *     feedback on the strongest only
+ *   - the opening sentences of the written analysis
+ *
+ * and does not get: the other comments, the other section scores, any
+ * other rubric feedback, the top suggestions, rewrites, the rubric check
+ * or export.
  *
  * All of it is cut here, on the server, so the hidden part never reaches
- * the browser. Keys stay present so the web app and the iOS decoders read
- * the same shape as a paid result. The saved row is never changed, so
- * upgrading shows the full analysis straight away.
+ * the browser. `annotations` keeps the paid shape and holds only the open
+ * comments, so the web app and the iOS decoders read it unchanged. The
+ * saved row is never changed, so upgrading shows the full analysis
+ * straight away.
  */
 
 const LOCKED_FEATURES = ['apply_revisions', 'specific_rewrites', 'rubric_alignment', 'export'];
 
-/** Share of the essay a free grade marks up in full. */
-const PREVIEW_SHARE = 0.25;
-/** Rubric sections whose written feedback stays open on a free grade. */
-const OPEN_RUBRIC_SECTIONS = 2;
-/** Top suggestions left open on a free grade. */
-const OPEN_TOP_SUGGESTIONS = 1;
-/** Share of the written analysis kept for a free grade. */
-const WRITTEN_ANALYSIS_SHARE = 0.35;
+/** Most comments a free grade shows in full. */
+const OPEN_COMMENTS = 3;
+/** And never more than this share of the comments on the essay. */
+const OPEN_COMMENT_SHARE = 1 / 3;
+/** Which kinds to open, in order. Serious concerns stay locked unless nothing else is left. */
+const OPEN_ORDER = ['improve', 'strong', 'improve'];
+/** Longest opening of the written analysis a free grade keeps. */
+const WRITTEN_ANALYSIS_CHARS = 320;
 
 const TYPES = ['strong', 'improve', 'concern'];
 
@@ -40,74 +45,147 @@ function isNum(n) {
   return typeof n === 'number' && Number.isFinite(n);
 }
 
-/** Where the open part of the essay ends: 25% in, carried to the end of that sentence. */
-function previewCutoffIndex(content, annotations) {
-  let length = typeof content === 'string' ? content.length : 0;
-  if (!length) {
-    // No text to measure (old rows): fall back to how far the highlights reach.
-    length = (annotations || []).reduce((m, a) => (a && isNum(a.endIndex) ? Math.max(m, a.endIndex) : m), 0);
-  }
-  if (!length) return 0;
-  const target = Math.floor(length * PREVIEW_SHARE);
-  if (typeof content === 'string' && content.length) {
-    const rest = content.slice(target);
-    const m = rest.match(/[.!?]["”’')\]]*(\s|$)/);
-    if (m && typeof m.index === 'number') return Math.min(content.length, target + m.index + m[0].trimEnd().length);
-  }
-  return target;
-}
-
-/** Drop the rewrite from each highlight; the comment itself stays. */
+/** Drop the rewrite from a comment; the comment itself stays. */
 function stripRewrite(a) {
-  if (!a || typeof a !== 'object') return a;
   const { suggestion, revised, rewrite, ...keep } = a;
   return { ...keep, suggestion: '', rewriteLocked: true };
 }
 
+/** How many comments a free grade opens out of `total`. */
+function openCommentCount(total) {
+  if (total <= 0) return 0;
+  return Math.min(OPEN_COMMENTS, Math.max(1, Math.floor(total * OPEN_COMMENT_SHARE)));
+}
+
 /**
- * Split the highlights at the cut. A highlight that starts before the cut
- * is kept whole, and the cut moves to its end so it is never sliced.
+ * Choose the open comments: the earliest of each kind in OPEN_ORDER, then
+ * whatever comes first in the essay, serious concerns last.
+ * Returns the indexes into `annotations`.
  */
-function splitAnnotations(annotations, cutoff) {
+function pickOpenComments(annotations) {
+  const order = annotations
+    .map((a, i) => ({ a, i }))
+    .filter(({ a }) => a && typeof a === 'object')
+    .sort((x, y) => (isNum(x.a.startIndex) ? x.a.startIndex : Infinity) - (isNum(y.a.startIndex) ? y.a.startIndex : Infinity) || x.i - y.i);
+  const limit = openCommentCount(order.length);
+  const picked = new Set();
+  const take = (match) => {
+    if (picked.size >= limit) return;
+    const hit = order.find(({ a, i }) => !picked.has(i) && match(a));
+    if (hit) picked.add(hit.i);
+  };
+  for (const type of OPEN_ORDER) take((a) => a.type === type);
+  while (picked.size < limit && order.some(({ a, i }) => !picked.has(i) && a.type !== 'concern')) take((a) => a.type !== 'concern');
+  while (picked.size < limit && order.some(({ i }) => !picked.has(i))) take(() => true);
+  return picked;
+}
+
+/** Open comments in full (no rewrite); the rest as a place in the essay and a count. */
+function splitAnnotations(annotations) {
+  const list = Array.isArray(annotations) ? annotations : [];
+  const picked = pickOpenComments(list);
   const open = [];
+  const lockedMarks = [];
   const hidden = { total: 0, strong: 0, improve: 0, concern: 0 };
-  let end = cutoff;
-  for (const a of Array.isArray(annotations) ? annotations : []) {
-    if (!a || typeof a !== 'object') continue;
-    if (isNum(a.startIndex) && a.startIndex < cutoff) {
+  let end = 0;
+  list.forEach((a, i) => {
+    if (!a || typeof a !== 'object') return;
+    if (picked.has(i)) {
       open.push(stripRewrite(a));
       if (isNum(a.endIndex)) end = Math.max(end, a.endIndex);
-    } else {
-      hidden.total += 1;
-      if (TYPES.includes(a.type)) hidden[a.type] += 1;
-    }
-  }
-  return { open, hidden, end };
-}
-
-/** Keep every rubric score; blank the written feedback after the first few sections. */
-function lockRubricFeedback(rubric) {
-  if (!rubric || typeof rubric !== 'object') return { rubric, locked: 0 };
-  let locked = 0;
-  const out = {};
-  Object.keys(rubric).forEach((key, i) => {
-    const entry = rubric[key];
-    if (i < OPEN_RUBRIC_SECTIONS || !entry || typeof entry !== 'object') {
-      out[key] = entry;
       return;
     }
-    locked += 1;
-    out[key] = { ...entry, feedback: '', feedbackLocked: true };
+    hidden.total += 1;
+    if (TYPES.includes(a.type)) hidden[a.type] += 1;
+    // Where it is and the student's own words there. Not its kind, not the comment.
+    lockedMarks.push({
+      id: `locked-${a.id != null ? a.id : i}`,
+      startIndex: isNum(a.startIndex) ? a.startIndex : null,
+      endIndex: isNum(a.endIndex) ? a.endIndex : null,
+      text: typeof a.text === 'string' ? a.text : '',
+    });
   });
-  return { rubric: out, locked };
+  return { open, lockedMarks, hidden, end };
 }
 
-/** The opening of the written analysis, cut at a line break so markdown stays whole. */
+function maxScoreOf(entry) {
+  if (isNum(entry.max_score) && entry.max_score > 0) return entry.max_score;
+  if (isNum(entry.maxScore) && entry.maxScore > 0) return entry.maxScore;
+  return 100;
+}
+
+/**
+ * Keep the score of the strongest and the weakest section, and the written
+ * feedback on the strongest. Every other score and all other feedback go.
+ */
+function lockRubric(rubric) {
+  if (!rubric || typeof rubric !== 'object' || Array.isArray(rubric)) {
+    return { rubric, scoresLocked: 0, feedbackLocked: 0 };
+  }
+  const keys = Object.keys(rubric);
+  const scored = keys
+    .filter((k) => rubric[k] && typeof rubric[k] === 'object' && isNum(rubric[k].score))
+    .map((k) => ({ key: k, ratio: rubric[k].score / maxScoreOf(rubric[k]) }));
+  let strongest = null;
+  let weakest = null;
+  if (scored.length >= 2) {
+    strongest = scored.reduce((best, s) => (s.ratio > best.ratio ? s : best)).key;
+  }
+  if (scored.length >= 3) {
+    weakest = scored.filter((s) => s.key !== strongest).reduce((worst, s) => (s.ratio <= worst.ratio ? s : worst)).key;
+  }
+  let scoresLocked = 0;
+  let feedbackLocked = 0;
+  const out = {};
+  for (const key of keys) {
+    const entry = rubric[key];
+    if (!entry || typeof entry !== 'object') {
+      out[key] = entry;
+      continue;
+    }
+    if (key === strongest) {
+      out[key] = { ...entry, previewRole: 'strongest' };
+      continue;
+    }
+    feedbackLocked += 1;
+    if (key === weakest) {
+      out[key] = { ...entry, feedback: '', feedbackLocked: true, previewRole: 'weakest' };
+      continue;
+    }
+    scoresLocked += 1;
+    out[key] = { ...entry, score: null, feedback: '', feedbackLocked: true, scoreLocked: true };
+  }
+  return { rubric: out, scoresLocked, feedbackLocked };
+}
+
+/**
+ * The opening of the written analysis: any headings above the first
+ * paragraph, then that paragraph cut at the end of a sentence.
+ */
 function trimWrittenAnalysis(text) {
-  if (typeof text !== 'string' || text.length < 400) return text;
-  const target = Math.floor(text.length * WRITTEN_ANALYSIS_SHARE);
-  const nl = text.indexOf('\n', target);
-  return text.slice(0, nl === -1 ? target : nl).trimEnd();
+  if (typeof text !== 'string' || !text.trim()) return text;
+  const kept = [];
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) {
+      if (kept.length) kept.push('');
+      continue;
+    }
+    if (/^#{1,6}\s/.test(trimmed)) {
+      kept.push(line);
+      continue;
+    }
+    let paragraph = trimmed;
+    if (paragraph.length > WRITTEN_ANALYSIS_CHARS) {
+      const head = paragraph.slice(0, WRITTEN_ANALYSIS_CHARS);
+      const ends = [...head.matchAll(/[.!?]["”’')\]]*(?=\s|$)/g)];
+      const last = ends[ends.length - 1];
+      paragraph = last ? head.slice(0, last.index + last[0].length) : `${head.replace(/\s+\S*$/, '')}…`;
+    }
+    kept.push(paragraph);
+    break;
+  }
+  return kept.join('\n').trimEnd();
 }
 
 function listFrom(annotations, type) {
@@ -117,9 +195,10 @@ function listFrom(annotations, type) {
 }
 
 /**
- * Set on the saved analysis_results of a free account's first ever essay
- * grade. That one report is returned whole, every time it is opened, so a
- * new user sees what the full product does before being asked to pay.
+ * Was set on the saved analysis_results of a free account's first ever
+ * essay grade between 2026-11-18 and 2026-12-05, when that one report was
+ * given whole. Nothing sets it any more. Reports already marked stay
+ * whole, because those students were told they would.
  */
 const FREE_FULL_FLAG = 'ws_free_full';
 
@@ -127,18 +206,14 @@ const FREE_FULL_FLAG = 'ws_free_full';
  * Redact one analysis payload. Handles both the live response
  * (camelCase extras, `rubricAlignment`) and a saved analysis_results blob
  * (`rubric_alignment`, `original_content`, strong_points etc).
- * `opts.content` is the essay text when the payload does not carry it.
  */
-function redactAnalysisPayload(payload, opts = {}) {
+function redactAnalysisPayload(payload) {
   if (!payload || typeof payload !== 'object') return payload;
-  // A free account's first ever grade is shown whole (FREE_FULL_FLAG).
   if (payload[FREE_FULL_FLAG] === true) return payload;
   const annotations = Array.isArray(payload.annotations) ? payload.annotations : [];
-  const content = typeof opts.content === 'string' ? opts.content : payload.original_content;
 
-  const cutoff = previewCutoffIndex(content, annotations);
-  const { open, hidden, end } = splitAnnotations(annotations, cutoff);
-  const { rubric, locked: rubricFeedbackLocked } = lockRubricFeedback(payload.grade_rubric);
+  const { open, lockedMarks, hidden, end } = splitAnnotations(annotations);
+  const { rubric, scoresLocked, feedbackLocked } = lockRubric(payload.grade_rubric);
   const topSuggestions = Array.isArray(payload.top_suggestions) ? payload.top_suggestions : null;
 
   const lockedCounts = {
@@ -153,17 +228,24 @@ function redactAnalysisPayload(payload, opts = {}) {
     ...payload,
     annotations: open,
     grade_rubric: rubric ?? payload.grade_rubric ?? null,
-    top_suggestions: topSuggestions ? topSuggestions.slice(0, OPEN_TOP_SUGGESTIONS) : payload.top_suggestions ?? null,
+    top_suggestions: topSuggestions ? [] : payload.top_suggestions ?? null,
     result: trimWrittenAnalysis(payload.result),
     specific_rewrites: null,
     lockedFeatures: LOCKED_FEATURES,
     lockedCounts,
     preview: {
-      share: PREVIEW_SHARE,
+      model: 'teaser',
+      // `share` and `cutoffIndex` are read by app versions from before the
+      // teaser: the share of comments shown, and where the last one ends.
+      share: annotations.length ? open.length / annotations.length : 0,
       cutoffIndex: end,
+      open: open.length,
+      total: open.length + hidden.total,
       hidden,
-      rubricFeedbackLocked,
-      topSuggestionsLocked: Math.max(0, countOf(topSuggestions) - OPEN_TOP_SUGGESTIONS),
+      lockedMarks,
+      rubricScoresLocked: scoresLocked,
+      rubricFeedbackLocked: feedbackLocked,
+      topSuggestionsLocked: countOf(topSuggestions),
     },
     isPreview: true,
   };
@@ -194,10 +276,9 @@ function redactAnalysisRow(row) {
 module.exports = {
   FREE_FULL_FLAG,
   LOCKED_FEATURES,
-  PREVIEW_SHARE,
-  OPEN_RUBRIC_SECTIONS,
+  OPEN_COMMENTS,
   isGradedFeedback,
-  previewCutoffIndex,
+  openCommentCount,
   redactAnalysisPayload,
   redactAnalysisRow,
 };

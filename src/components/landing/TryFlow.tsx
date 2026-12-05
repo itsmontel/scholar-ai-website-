@@ -317,11 +317,11 @@ export default function TryFlow({ request, user, onClose, onNavigate, onAuth, on
                 onClick={() => { trackEvent('preview_save_click', { kind: 'grade' }); setGateOpen(true); }}
                 className={`min-h-[60px] w-full text-[19px] ${BTN_GREEN}`}
               >
-                See every comment, free
+                See your report, free
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               </button>
               <p className="m-0 -mt-2 text-center text-[13px] font-bold text-[#78716C]">
-                Your first report is complete and free. No card. The grade is an estimate to guide your revision.
+                Your grade, your score and a sample of the comments are free. No card. The grade is an estimate to guide your revision.
               </p>
             </div>
           )}
@@ -371,7 +371,7 @@ export default function TryFlow({ request, user, onClose, onNavigate, onAuth, on
           </div>
         )}
         copy={request.kind === 'grade' ? {
-          title: 'Save your report to see every comment',
+          title: 'Save your report to see the comments',
           body: `Your full report is ready${c ? `, all ${c.total} comments` : ''}. Make a free account so you can come back to it. No card.`,
           cta: 'Show my full report',
           loginTitle: 'Welcome back. Log in to see this report.',

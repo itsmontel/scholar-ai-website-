@@ -4,12 +4,12 @@
  *
  * Current model (2026-11-18):
  *   Free      4 credits a month, no card. An essay grade (200 to 10,000 words)
- *             costs 2 credits and a study pack costs 1. The first essay
- *             an account grades comes back whole. Later free grades show
- *             the grade, score and every rubric score, with full feedback
- *             on the first quarter of the essay (cut on the server in
- *             analysisRedaction.js). Free study packs are complete and
- *             kept for 30 days.
+ *             costs 2 credits and a study pack costs 1. A free essay
+ *             grade is a taste (since 2026-12-05): the grade, the score,
+ *             the strongest and weakest rubric section and up to 3
+ *             comments in full; everything else is locked and cut on the
+ *             server in analysisRedaction.js. Free study packs are
+ *             complete and kept for 30 days.
  *   Pro       $19.99/mo, 99 credits. New subscribers pay $9.99 for the
  *             first month (WELCOME_PROMO_CODE).
  *   Premium   $39.99/mo, 199 credits. First month $19.99.

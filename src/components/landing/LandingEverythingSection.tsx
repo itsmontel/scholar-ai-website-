@@ -41,7 +41,7 @@ const PILLARS: { key: Ask; label: string; title: string; icon: string; points: s
       'Marked the US or the UK way',
       'Your citations checked in the style you use',
     ],
-    cost: 'Your first report is complete. A grade costs 2 credits.',
+    cost: 'Your grade and score are free. A grade costs 2 credits.',
     cta: 'Grade my essay',
   },
   {

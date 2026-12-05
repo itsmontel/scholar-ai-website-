@@ -479,7 +479,7 @@ const AcademicAIApp = () => {
     privacy: { title: 'Privacy Policy | WriteScholar', description: 'WriteScholar privacy policy and data handling.' },
     terms: { title: 'Terms of Service | WriteScholar', description: 'WriteScholar terms of service.' },
     login: { title: 'Log In | WriteScholar', description: 'Log in for college essay feedback, study packs, summarizer, citations, and more.' },
-    signup: { title: 'Sign Up — Free Essay Grade | WriteScholar', description: 'Create a free account and grade 1 essay a month: estimated grade, every rubric score and line-by-line feedback. No card.' },
+    signup: { title: 'Sign Up — Free Essay Grade | WriteScholar', description: 'Create a free account and grade your essay: an estimated grade, a score out of 100 and comments on your own sentences. No card.' },
     blog: { title: 'College Study Tips & Writing Guides | WriteScholar Blog', description: 'Practical guides: essays, citations, study strategies, and academic writing—without the fluff.' },
     'word-counter': TOOL_SEO_META['word-counter'],
     'citation-generator-tool': TOOL_SEO_META['citation-generator-tool'],

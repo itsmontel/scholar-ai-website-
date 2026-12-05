@@ -663,7 +663,7 @@ export default function TodayHome({ userName, topBar, packs, packsLoading, docs,
                 }
                 mascot="/mascot-paper-still.webp"
                 bubbleTitle={latest?.fixes.length ? 'Start with the first fix.' : 'Your report is ready.'}
-                bubbleBody={latest?.fixes.length ? 'They are in order: the first one is worth the most.' : 'Open it to see every comment on your essay.'}
+                bubbleBody={latest?.fixes.length ? 'They are in order: the first one is worth the most.' : 'Open it to see the comments on your essay.'}
               >
                 {latest?.score != null && (
                   <div className="flex w-full max-w-[480px] flex-wrap items-center gap-3">

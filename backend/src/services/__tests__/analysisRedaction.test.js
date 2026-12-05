@@ -1,13 +1,12 @@
 /**
- * Free report: the grade and every rubric score stay; the first quarter
- * of the essay is marked in full; the rest of the essay, most rubric
- * feedback, the extra top suggestions and every rewrite do not.
+ * Free report: the grade and the score stay, with a few comments in full
+ * and the score of the strongest and weakest rubric section. Every other
+ * comment, score, piece of feedback, top suggestion and rewrite does not
+ * reach the browser; only where the locked comments sit and how many.
  */
-const { redactAnalysisPayload, redactAnalysisRow, previewCutoffIndex, LOCKED_FEATURES, FREE_FULL_FLAG } = require('../analysisRedaction');
+const { redactAnalysisPayload, redactAnalysisRow, openCommentCount, LOCKED_FEATURES, FREE_FULL_FLAG } = require('../analysisRedaction');
 
-// 8 sentences of exactly 40 characters = 320 characters. 25% is index 80,
-// the first letter of sentence 3, so the cut carries to the end of
-// sentence 3 (index 119).
+// 8 sentences of exactly 40 characters = 320 characters.
 const sentences = Array.from({ length: 8 }, (_, i) => `S${i + 1} `.padEnd(38, 'w') + '. ');
 const essay = sentences.join('');
 const at = (i) => i * 40;
@@ -50,68 +49,106 @@ const full = {
   original_content: essay,
 };
 
-test('the cut lands at the end of the sentence a quarter of the way in', () => {
-  expect(essay.length).toBe(320);
-  expect(previewCutoffIndex(essay, full.annotations)).toBe(at(3) - 1);
+test('opens at most 3 comments and never more than a third of them', () => {
+  expect([0, 1, 2, 3, 5, 6, 8, 9, 12, 30].map(openCommentCount)).toEqual([0, 1, 1, 1, 1, 2, 2, 3, 3, 3]);
 });
 
-test('keeps the grade, the score and every rubric score', () => {
+test('keeps the grade and the score', () => {
   const r = redactAnalysisPayload(full);
   expect(r.overall_score).toBe(84);
   expect(r.grade_estimate).toBe('B');
   expect(r.clarity_rating).toBe('Good');
-  expect(Object.values(r.grade_rubric).map((e) => e.score)).toEqual([17, 16, 12, 15, 13, 9]);
   expect(r.original_content).toBe(essay);
   expect(r.isPreview).toBe(true);
   expect(r.lockedFeatures).toEqual(LOCKED_FEATURES);
 });
 
-test('marks only the first quarter of the essay and counts the rest', () => {
+test('opens a needs-work comment and a strong point, and keeps serious concerns locked', () => {
   const r = redactAnalysisPayload(full);
-  expect(r.annotations.map((a) => [a.id, a.comment, a.rewriteLocked])).toEqual([
-    ['1', 'comment 1', true],
-    ['2', 'comment 2', true],
+  // 6 comments: 2 open. The first "improve" and the first "strong".
+  expect(r.annotations.map((a) => [a.id, a.type, a.comment, a.rewriteLocked])).toEqual([
+    ['1', 'strong', 'comment 1', true],
+    ['3', 'improve', 'comment 3', true],
   ]);
-  expect(r.preview.hidden).toEqual({ total: 4, strong: 1, improve: 1, concern: 2 });
-  expect(r.preview.cutoffIndex).toBeGreaterThanOrEqual(at(1) + 30);
+  expect(r.preview.model).toBe('teaser');
+  expect(r.preview.open).toBe(2);
+  expect(r.preview.total).toBe(6);
+  expect(r.preview.hidden).toEqual({ total: 4, strong: 1, improve: 0, concern: 3 });
+  expect(r.preview.cutoffIndex).toBe(at(3) + 30);
   expect(r.strong_points).toEqual([{ text: 's1', explanation: 'comment 1' }]);
-  expect(r.areas_to_improve).toEqual([]);
-  expect(r.serious_concerns).toEqual([{ text: 's2', explanation: 'comment 2' }]);
+  expect(r.areas_to_improve).toEqual([{ text: 's4', explanation: 'comment 3' }]);
+  expect(r.serious_concerns).toEqual([]);
+});
+
+test('a locked comment is sent as a place in the essay: no kind, no wording', () => {
+  const r = redactAnalysisPayload(full);
+  expect(r.preview.lockedMarks).toEqual([
+    { id: 'locked-2', startIndex: at(1), endIndex: at(1) + 30, text: 's2' },
+    { id: 'locked-4', startIndex: at(5), endIndex: at(5) + 30, text: 's6' },
+    { id: 'locked-5', startIndex: at(6), endIndex: at(6) + 30, text: 's7' },
+    { id: 'locked-6', startIndex: at(7), endIndex: at(7) + 30, text: 's8' },
+  ]);
   const text = JSON.stringify(r);
-  for (const hidden of ['comment 3', 'comment 4', 'comment 5', 'comment 6']) expect(text).not.toContain(hidden);
+  for (const hidden of ['comment 2', 'comment 4', 'comment 5', 'comment 6']) expect(text).not.toContain(hidden);
+  expect(JSON.stringify(r.preview.lockedMarks)).not.toMatch(/strong|improve|concern/);
 });
 
-test('opens rubric feedback on 2 sections and the first top suggestion only', () => {
-  const r = redactAnalysisPayload(full);
-  const feedback = Object.values(r.grade_rubric).map((e) => e.feedback);
-  expect(feedback).toEqual(['Clear claim.', 'On topic.', '', '', '', '']);
-  expect(r.preview.rubricFeedbackLocked).toBe(4);
-  expect(r.top_suggestions).toEqual(['Add a counterargument']);
-  expect(r.preview.topSuggestionsLocked).toBe(2);
+test('opens a serious concern only when there is nothing else to show', () => {
+  const onlyConcerns = { ...full, annotations: [ann('1', 'concern', 1), ann('2', 'concern', 3), ann('3', 'concern', 5)] };
+  const r = redactAnalysisPayload(onlyConcerns);
+  expect(r.annotations.map((a) => a.id)).toEqual(['1']);
+  expect(r.preview.hidden).toEqual({ total: 2, strong: 0, improve: 0, concern: 2 });
 });
 
-test('cuts the written analysis to its opening', () => {
+test('an essay with no comments has nothing open and nothing locked', () => {
+  const r = redactAnalysisPayload({ ...full, annotations: [] });
+  expect(r.annotations).toEqual([]);
+  expect(r.preview.lockedMarks).toEqual([]);
+  expect(r.preview.hidden.total).toBe(0);
+});
+
+test('keeps the strongest and weakest section score, and feedback on the strongest only', () => {
   const r = redactAnalysisPayload(full);
-  expect(r.result.length).toBeLessThan(writtenAnalysis.length / 2);
-  expect(writtenAnalysis.startsWith(r.result)).toBe(true);
-  expect(r.result).not.toContain('Line 20');
+  // Ratios: .85 .80 .80 .75 .87 .90 -> strongest is writing quality, weakest is analysis.
+  expect(Object.values(r.grade_rubric).map((e) => e.score)).toEqual([null, null, null, 15, null, 9]);
+  expect(Object.values(r.grade_rubric).map((e) => e.feedback)).toEqual(['', '', '', '', '', 'Clean prose.']);
+  expect(r.grade_rubric.writing_quality_and_clarity.previewRole).toBe('strongest');
+  expect(r.grade_rubric.analysis_and_critical_thinking.previewRole).toBe('weakest');
+  expect(r.grade_rubric.thesis_and_argument.scoreLocked).toBe(true);
+  expect(r.grade_rubric.thesis_and_argument.max_score).toBe(20);
+  expect(r.preview.rubricScoresLocked).toBe(4);
+  expect(r.preview.rubricFeedbackLocked).toBe(5);
+  const text = JSON.stringify(r);
+  for (const hidden of ['Clear claim.', 'On topic.', 'Needs quotes.', 'Goes deeper later.', 'Transitions.']) expect(text).not.toContain(hidden);
+});
+
+test('holds back every top suggestion and says how many', () => {
+  const r = redactAnalysisPayload(full);
+  expect(r.top_suggestions).toEqual([]);
+  expect(r.preview.topSuggestionsLocked).toBe(3);
+  expect(JSON.stringify(r)).not.toContain('Add a counterargument');
+});
+
+test('cuts the written analysis to its opening sentences', () => {
+  const r = redactAnalysisPayload(full);
+  expect(r.result).toBe('Line 1 of the written analysis about the whole essay.');
+  const long = `## Overall\n\n${'This sentence is exactly forty chars long. '.repeat(20).trim()}\n\nSecond paragraph.`;
+  const cut = redactAnalysisPayload({ ...full, result: long }).result;
+  expect(cut.startsWith('## Overall\n\nThis sentence')).toBe(true);
+  expect(cut.length).toBeLessThanOrEqual('## Overall\n\n'.length + 320);
+  expect(cut.endsWith('long.')).toBe(true);
+  expect(cut).not.toContain('Second paragraph');
 });
 
 test('removes every rewrite and the rubric check', () => {
   const r = redactAnalysisPayload(full);
   const text = JSON.stringify(r);
-  for (const secret of ['rewrite 1', 'rewrite 2', 'Historians agree', 'rewritten']) expect(text).not.toContain(secret);
+  for (const secret of ['rewrite 1', 'rewrite 2', 'rewrite 3', 'Historians agree', 'rewritten']) expect(text).not.toContain(secret);
   expect(r.annotations.every((a) => a.suggestion === '' && !('revised' in a))).toBe(true);
   expect(r.specific_rewrites).toBeNull();
   expect(r.rubric_alignment).toBeNull();
   expect(r.ws_revision_cache).toEqual({});
   expect(r.lockedCounts).toEqual({ comments: 6, rewrites: 7, topSuggestions: 3, rubricCategories: 6 });
-});
-
-test('a live response uses the essay passed in when the payload has none', () => {
-  const { original_content, ...live } = full;
-  const r = redactAnalysisPayload(live, { content: essay });
-  expect(r.annotations.map((a) => a.id)).toEqual(['1', '2']);
 });
 
 test('redacts saved rows but leaves citation reviews whole', () => {
@@ -123,16 +160,21 @@ test('redacts saved rows but leaves citation reviews whole', () => {
   expect(redactAnalysisRow(citation)).toBe(citation);
 });
 
-test("a free account's first grade, marked full, is never cut", () => {
-  const sentence = (n) => `Sentence number ${n} of the essay.`.padEnd(40, ' ');
-  const content = Array.from({ length: 40 }, (_, i) => sentence(i)).join('');
-  const annotations = Array.from({ length: 40 }, (_, i) => ({ type: 'improve', text: sentence(i).trim(), comment: `note ${i}` }));
-  const payload = { annotations, original_content: content, grade_rubric: { a: { score: 10, feedback: 'x' } }, [FREE_FULL_FLAG]: true };
+test('comments saved without a position are still counted and locked', () => {
+  const annotations = Array.from({ length: 12 }, (_, i) => ({ type: i % 2 ? 'improve' : 'strong', text: `quote ${i}`, comment: `note ${i}` }));
+  const r = redactAnalysisPayload({ annotations, grade_rubric: null });
+  expect(r.annotations).toHaveLength(3);
+  expect(r.preview.lockedMarks).toHaveLength(9);
+  expect(r.preview.lockedMarks[0]).toEqual({ id: 'locked-2', startIndex: null, endIndex: null, text: 'quote 2' });
+});
+
+test('a report already marked whole (first grades before 5 December 2026) is never cut', () => {
+  const payload = { ...full, [FREE_FULL_FLAG]: true };
   expect(redactAnalysisPayload(payload)).toBe(payload);
   const row = { analysis_type: 'comprehensive', analysis_results: payload };
   expect(redactAnalysisRow(row).analysis_results).toBe(payload);
-  // Without the flag the same report is a preview.
+  // Without the mark the same report is a preview.
   const cut = redactAnalysisPayload({ ...payload, [FREE_FULL_FLAG]: undefined });
   expect(cut.isPreview).toBe(true);
-  expect(cut.annotations.length).toBeLessThan(annotations.length);
+  expect(cut.annotations.length).toBeLessThan(full.annotations.length);
 });

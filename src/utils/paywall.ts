@@ -22,7 +22,15 @@ export function openUpgradePaywall(trigger: string, context?: { essayUnlock?: Es
 
 /** What a free essay preview is holding back, so the paywall can name it. */
 export interface EssayUnlockSummary {
+  /**
+   * True when the numbers count what is locked on a free report: `notes`
+   * comments, `sections` rubric section scores and `fixes` top fixes the
+   * student has not seen. Otherwise they count what the report holds.
+   */
+  locked?: boolean;
   notes: number;
+  /** Serious concerns among the locked comments. */
+  concerns?: number;
   sections: number;
   fixes: number;
   grade?: string | null;

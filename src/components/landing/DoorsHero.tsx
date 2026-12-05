@@ -65,7 +65,7 @@ const ASK: Record<Ask, { label: string; short: string; icon: string; field: stri
     placeholder: 'Paste your essay here, or upload the file',
     cta: 'Grade my essay',
     examples: [],
-    note: 'An estimated grade, every rubric score and what to fix first. PDF or Word, or paste it.',
+    note: 'An estimated grade, a score out of 100 and comments on your essay. PDF or Word, or paste it.',
   },
 };
 
@@ -494,7 +494,7 @@ export default function DoorsHero({ wide, onNavigate, onPackSubmit, onEssaySubmi
                   <p className="m-0 mt-0.5 text-[13.5px] font-bold text-[#EBDDFB] sm:text-[15px]">
                     {open === 'exam'
                       ? (TRY_BEFORE_SIGNUP ? 'Flashcards, a practice quiz and study games, built for your topic. No sign-up to see it.' : 'Flashcards, a practice quiz and study games, built for your topic.')
-                      : 'An estimated grade, every rubric score and line-by-line comments in about a minute.'}
+                      : 'An estimated grade, a score out of 100 and comments on your essay in about a minute.'}
                   </p>
                 </div>
                 <button

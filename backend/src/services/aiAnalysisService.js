@@ -1993,55 +1993,6 @@ CRITICAL REQUIREMENTS:
       }
     }
     
-    // STEP 2: Free users - ensure at least 1 concern (red) in first ~50% of document (matches free preview cutoff)
-    if (userPlan === 'free') {
-      const contentLength = content.length;
-      const freePreviewEnd = Math.floor(contentLength * 0.5);
-      const concernsInPreview = finalAnnotations.filter(a => a.type === 'concern' && a.startIndex < freePreviewEnd);
-
-      if (concernsInPreview.length === 0) {
-        // Try to convert an 'improve' in the preview region to 'concern'
-        const improveInPreview = finalAnnotations.find(a => a.type === 'improve' && a.startIndex < freePreviewEnd);
-        if (improveInPreview) {
-          improveInPreview.type = 'concern';
-          improveInPreview.comment = improveInPreview.comment || 'This section needs attention to strengthen your argument.';
-          improveInPreview.suggestion = improveInPreview.suggestion || 'Revise with a concrete example: e.g. "As X (Year) notes, …" or "For instance, …" to strengthen your argument.';
-          console.log(`🔄 Free user: Converted 1 improve → concern in first ~50% for conversion`);
-        } else {
-          // Add a new concern from an unused sentence in the preview region
-          const previewContent = content.substring(0, freePreviewEnd);
-          const previewSentences = previewContent.split(/[.!?]+/).filter(s => s.trim().length > 20);
-          for (const sent of previewSentences) {
-            const trimmed = sent.trim();
-            const startIndex = content.indexOf(trimmed);
-            if (startIndex !== -1 && startIndex < freePreviewEnd && !usedTexts.has(trimmed.toLowerCase())) {
-              const overlap = finalAnnotations.some(a => {
-                const overlapStart = Math.max(startIndex, a.startIndex);
-                const overlapEnd = Math.min(startIndex + trimmed.length, a.endIndex);
-                return overlapEnd - overlapStart > (trimmed.length * 0.2);
-              });
-              if (!overlap) {
-                const nextId = Math.max(0, ...finalAnnotations.map(a => parseInt(a.id, 10) || 0)) + 1;
-                usedTexts.add(trimmed.toLowerCase());
-                finalAnnotations.push({
-                  id: nextId.toString(),
-                  type: 'concern',
-                  text: trimmed,
-                  startIndex,
-                  endIndex: startIndex + trimmed.length,
-                  comment: 'This section could be strengthened with clearer structure or additional evidence.',
-                  suggestion: 'Revise with a concrete transition: e.g. "Therefore, …" or "For instance, …" to clarify and support your point.'
-                });
-                finalAnnotations.sort((a, b) => a.startIndex - b.startIndex);
-                console.log(`🔄 Free user: Added 1 concern in first ~50% for conversion`);
-                break;
-              }
-            }
-          }
-        }
-      }
-    }
-
     const finalStrongCount = finalAnnotations.filter(a => a.type === 'strong').length;
     const finalImproveCount = finalAnnotations.filter(a => a.type === 'improve').length;
     const finalConcernCount = finalAnnotations.filter(a => a.type === 'concern').length;

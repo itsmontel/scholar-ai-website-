@@ -371,7 +371,7 @@ export default function DoorFlow({ ask, initial, signedIn, onClose, onNavigate }
                 ? 'Three ways to argue it, each with an outline and a word budget for every paragraph. You still write it.'
                 : ask === 'exam'
                   ? 'Notes, a quiz, flashcards and games on your topic, made the moment you are in.'
-                  : 'An estimated grade, every rubric score and what to fix first.'}
+                  : 'An estimated grade, a score out of 100 and comments on your essay.'}
               {!signedIn && ' Make a free account and it starts straight away.'}
             </p>
           </div>

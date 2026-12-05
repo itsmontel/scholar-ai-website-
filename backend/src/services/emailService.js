@@ -1141,8 +1141,8 @@ class EmailService {
             ? `Your essay scored ${scoreText}. ${plural(hiddenTotal, 'comment is', 'comments are')} still locked`
             : `${plural(hiddenTotal, 'comment', 'comments')} on your essay ${hiddenTotal === 1 ? 'is' : 'are'} still locked`,
           headline: scoreText ? `Your essay scored ${scoreText}${greetingName}` : `Your report is waiting${greetingName}`,
-          body: `Your free report marked the first quarter of your essay. The rest has ${plural(hiddenTotal, 'comment', 'comments')} you have not seen${breakdown}. Unlock them, with the rewrite for each one, while you can still fix the essay before you submit.`,
-          preheader: `${plural(hiddenTotal, 'comment', 'comments')} on the rest of your essay ${hiddenTotal === 1 ? 'is' : 'are'} still locked.`,
+          body: `Your free report opened a few comments on your essay. There ${hiddenTotal === 1 ? 'is' : 'are'} ${plural(hiddenTotal, 'more comment', 'more comments')} you have not seen${breakdown}. Unlock them, with the rewrite for each one, while you can still fix the essay before you submit.`,
+          preheader: `${plural(hiddenTotal, 'comment', 'comments')} on your essay ${hiddenTotal === 1 ? 'is' : 'are'} still locked.`,
         };
       }
       // The first free report is complete: nothing is locked, so point them

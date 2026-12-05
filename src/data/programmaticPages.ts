@@ -27,11 +27,11 @@ const PRO_PRICING_CELL = '4 free credits/mo · $19.99/mo Pro (99 credits, first 
 
 /** Short free-plan explainer for alternative-page FAQs. */
 const FREE_PLAN_PROG_SHORT =
-  'A free account gets 4 credits a month for study packs and essay grades, your first essay report is complete, and the standalone utilities are free too. Pro is $19.99/mo ($9.99 for your first month) for 99 credits, feedback on every essay in full, the rewrites and one-click fixes, and citation searches. Unused credits roll over, up to 499.';
+  'A free account gets 4 credits a month for study packs and essay grades, an essay grade shows your grade, your score and a sample of the comments, and the standalone utilities are free too. Pro is $19.99/mo ($9.99 for your first month) for 99 credits, every comment and section score on every essay, the rewrites and one-click fixes, and citation searches. Unused credits roll over, up to 499.';
 
 /** Signup step copy — the free first grade, then Pro. */
 const FREE_SIGNUP_STEP =
-  'Sign up free and paste your essay to see your grade. Your first report is free and complete, no card. Pro is $19.99/mo ($9.99 for your first month) for the rewrites. Cancel anytime.';
+  'Sign up free and paste your essay to see your grade. Your grade and score are free, no card. Pro is $19.99/mo ($9.99 for your first month) for every comment and the rewrites. Cancel anytime.';
 
 const freeSubjectFaqAnswer = (niceName: string) =>
   `You can try it free. ${FREE_PLAN_PROG_SHORT} Built for ${niceName} students who want to see results before subscribing.`;
@@ -1177,7 +1177,7 @@ const bestPages: ProgrammaticPageConfig[] = [
     faqs: [
       { question: 'Are AI essay graders accurate?', answer: 'For surface-level feedback (grammar, structure, basic argument quality), they\'re 80-90% accurate. For nuanced argument quality and originality, less so. Use as a complement to human feedback, not a replacement.' },
       { question: 'Will my professor know I used an AI grader?', answer: 'No, running your own essay through an AI grader for feedback is no different from running it through Grammarly. The output is feedback to YOU, not text you submit.' },
-      { question: 'What\'s the catch with the free grades?', answer: 'None on your first report: it is complete, every comment included. After that you get 4 free credits a month, and a free grade shows the estimated grade, the score and every rubric score, plus full feedback on the first quarter of the essay. What the free plan leaves out is the feedback on the rest of later essays, the rewrite behind each comment and the one-click fixes; those are Pro, $19.99/mo ($9.99 for your first month) for 99 credits, and unused credits roll over.' },
+      { question: 'What\'s the catch with the free grades?', answer: 'You get 4 free credits a month and a grade costs 2. A free grade shows the estimated grade, the score out of 100, your strongest and weakest rubric section and a sample of the comments, and marks where the other comments are. What the free plan leaves out is the rest of the comments, the other section scores, your top fixes, the rewrite behind each comment and the one-click fixes; those are Pro, $19.99/mo ($9.99 for your first month) for 99 credits, and unused credits roll over.' },
       { question: 'Can AI graders grade as well as professors?', answer: 'Not yet. Top AI graders (WriteScholar, top-tier ChatGPT prompts) match professors ~75% of the time on overall grade, less on nuanced feedback. They\'re a useful first pass; not a replacement.' },
       { question: 'Which is best for med school applications?', answer: 'For high-stakes essays, get human feedback (admissions counsellor, mentor, English teacher). AI graders are useful for early drafts and grammar passes.' },
       { question: 'Is WriteScholar genuinely better, or are you biased?', answer: 'I built it, so yes I\'m biased. The honest pitch: grade three of your own essays free first, then Pro is $19.99/mo at the launch price — cheaper than Grammarly Premium, with 5-category rubric scoring most tools skip. For workplace writing, Grammarly is better. For creative work, neither.' },
@@ -1842,7 +1842,7 @@ const landingPages: ProgrammaticPageConfig[] = [
       { question: 'Does it work for the Common App personal statement?', answer: 'Yes. Paste your Common App essay (up to 650 words) and add the prompt you chose. It also works for Coalition essays, UC personal insight questions, UCAS personal statements and supplemental essays.' },
       { question: 'Will colleges know I used a college essay grader?', answer: 'Getting feedback on your own writing is what counsellors, teachers and parents have always done. WriteScholar gives you notes; you rewrite in your own words, so the essay stays yours. It does not write the essay for you.' },
       { question: 'Can it check if my essay answers the prompt?', answer: 'Yes. Paste the prompt into the rubric box with your essay and you get a check of how well the essay addresses it, alongside the normal grade and line notes.' },
-      { question: 'How much does it cost?', answer: 'One essay grade a month is free, with the score, every rubric score and full feedback on the first quarter of the essay. Pro is $19.99/mo for 99 credits and the rewrites. Cancel anytime.' },
+      { question: 'How much does it cost?', answer: 'Two essay grades a month are free, with your estimated grade, your score and a sample of the comments. Pro is $19.99/mo for 99 credits, every comment and the rewrites. Cancel anytime.' },
       { question: 'Can it grade supplemental essays and short answers?', answer: 'Yes. "Why this college" essays, activity descriptions and short answers of 150 to 350 words all work, though very short answers get fewer line notes because there is less to comment on.' },
       { question: 'Is my personal statement kept private?', answer: 'Yes. Your essays stay private to your account and are never used to train AI.' },
       { question: 'What about grad school statements of purpose?', answer: 'Those work too. A statement of purpose is closer to coursework than a personal statement, so the grade and rubric are especially useful for checking that your research interests and fit are argued clearly.' },

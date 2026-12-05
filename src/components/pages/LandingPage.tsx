@@ -2020,7 +2020,7 @@ const LandingPage = ({ onNavigate: navigateRaw, user, onAuth }: LandingPageProps
               Stop losing marks you could have kept
             </h2>
             <p className="text-base sm:text-lg text-stone-600 dark:text-stone-400 leading-relaxed">
-              {FREE_PLAN_SUMMARY_SHORT}, and your first essay report is complete. Pro opens every essay in full, the rewrites and one-click fixes: $9.99 for your first month, then $19.99 a month.
+              {FREE_PLAN_SUMMARY_SHORT}. A free grade shows your grade, your score and a sample of the comments. Pro opens every comment, the rewrites and one-click fixes: $9.99 for your first month, then $19.99 a month.
             </p>
           </div>
 

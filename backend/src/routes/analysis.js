@@ -47,32 +47,12 @@ const {
 const aiAnalysisService = require('../services/aiAnalysisService');
 const documentService = require('../services/documentService');
 const subscriptionService = require('../services/subscriptionService');
-const { isGradedFeedback, redactAnalysisPayload, redactAnalysisRow, FREE_FULL_FLAG } = require('../services/analysisRedaction');
+const { isGradedFeedback, redactAnalysisPayload, redactAnalysisRow } = require('../services/analysisRedaction');
 const previewStore = require('../services/previewStore');
 const { finalsFreeActive } = require('../services/creditService');
 
 /** Free accounts see the whole report during the free-for-finals window. */
 const cutForFree = (isPaid) => !isPaid && !finalsFreeActive();
-
-/** True when this account has never had an essay graded. Fails closed. */
-async function hasNoGradesYet(userId) {
-  try {
-    const { createClient } = require('@supabase/supabase-js');
-    const supabase = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY
-    );
-    const { count, error } = await supabase
-      .from('document_analyses')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId);
-    if (error) throw error;
-    return (count || 0) === 0;
-  } catch (err) {
-    console.error('First grade check failed:', err?.message || err);
-    return false;
-  }
-}
 
 /** Paid analysis tier: 'pro' | 'premium'; else 'free'. */
 const isPaidAnalysisTier = (plan) => plan === 'pro' || plan === 'premium';
@@ -1779,9 +1759,6 @@ router.post('/analyze', authenticateToken, validateCreateAnalysis, async (req, r
     // Store original content for full analysis
     const originalContent = analysisContent;
 
-    // A free account's first ever essay grade is saved and returned whole.
-    const firstFreeGrade = !useCombined && isGradedFeedback(analysisType) && (await hasNoGradesYet(userId));
-
     // A grade made on the landing page before sign-up is reused here, so
     // the model runs once and the score they saw is the score they keep.
     const previewed = isGradedFeedback(analysisType) ? previewStore.getPreview(previewToken, 'grade') : null;
@@ -1833,8 +1810,7 @@ router.post('/analyze', authenticateToken, validateCreateAnalysis, async (req, r
         clarity_rating: analysisResult.clarity_rating ?? null,
         top_suggestions: analysisResult.top_suggestions ?? null,
         grade_rubric: analysisResult.grade_rubric ?? null,
-        specific_rewrites: analysisResult.specific_rewrites ?? null,
-        ...(firstFreeGrade ? { [FREE_FULL_FLAG]: true } : {})
+        specific_rewrites: analysisResult.specific_rewrites ?? null
       } : null;
 
       const savedAnalysis = await aiAnalysisService.saveAnalysis(
@@ -1868,17 +1844,15 @@ router.post('/analyze', authenticateToken, validateCreateAnalysis, async (req, r
       annotations: analysisResult.annotations || [],
       isContentLimited: false,
       lockedFeatures: [],
-      rubricAlignment: rubricAlignment,
-      ...(firstFreeGrade ? { [FREE_FULL_FLAG]: true } : {})
+      rubricAlignment: rubricAlignment
     };
 
     res.json({
       success: true,
       message: 'Analysis completed successfully',
-      // Free accounts get the preview: the grade, every rubric score, and
-      // the first quarter of the essay fully marked (analysisRedaction.js).
-      // Their first ever grade is whole (FREE_FULL_FLAG).
-      data: cutForFree(isPaidUser) && isGradedFeedback(analysisType) ? redactAnalysisPayload(data, { content: originalContent }) : data
+      // Free accounts get a taste: the grade, a few comments in full and
+      // where the rest are, cut on the server (analysisRedaction.js).
+      data: cutForFree(isPaidUser) && isGradedFeedback(analysisType) ? redactAnalysisPayload(data) : data
     });
 
   } catch (error) {

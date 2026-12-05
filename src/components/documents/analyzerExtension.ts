@@ -93,9 +93,9 @@ export interface AnnotatorAnnotation {
   comment?: string;
   /** Optional — analyzer suggestion, surfaced as the tooltip footer + Apply target. */
   suggestion?: string;
-  /** Free tier — true when this annotation sits in the locked
-   *  (second-half) region: comment blurred, suggestion hidden, Apply
-   *  gated. Computed by the host from document position. */
+  /** Free report: a comment the server held back. Only its place in the
+   *  essay is known (no kind, no wording), so it is drawn as a neutral
+   *  dashed mark that opens the upgrade. */
   locked?: boolean;
 }
 
@@ -122,8 +122,11 @@ const PLUGIN_KEY = new PluginKey<{
 
 /** Tailwind-y class lookup per type. Inline the ring colour because
  *  the selected state needs to *win* over the base mark colour. */
-function classFor(type: AnnotationType, selected: boolean): string {
-  const base =
+function classFor(type: AnnotationType, selected: boolean, locked = false): string {
+  // A locked comment on a free report: the place is marked, its kind is not.
+  const lockedBase =
+    'ws-locked-mark bg-[#F3EAFF] dark:bg-[#A560E8]/20 underline decoration-dashed decoration-[#A560E8] decoration-2 underline-offset-4 cursor-pointer';
+  const base = locked ? lockedBase :
     type === 'strong'
       ? 'bg-[#E5F8D0]/60 dark:bg-[#58CC02]/15 underline decoration-[#58CC02] decoration-2 underline-offset-4 cursor-pointer'
       : type === 'improve'
@@ -196,8 +199,7 @@ function decorationsFromAnnotations(
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
   const decorations: Decoration[] = [];
   for (const ann of annotations) {
-    // Show every highlight, including free-tier locked notes. Comments
-    // and fixes stay gated in the tooltip / side panel — colors stay.
+    // Open comments get their colour; locked ones (free report) a neutral mark.
     let from = plainToPm(spans, ann.startIndex);
     let to = plainToPm(spans, ann.endIndex);
     // The stored offsets drift: nested blocks (lists / blockquotes)
@@ -225,7 +227,7 @@ function decorationsFromAnnotations(
     if (from == null || to == null || to <= from) continue;
     decorations.push(
       Decoration.inline(from, Math.min(to, doc.content.size), {
-        class: classFor(ann.type, ann.id === selectedAnnotationId),
+        class: classFor(ann.type, ann.id === selectedAnnotationId, !!ann.locked),
         // Stash the id on the DOM so handleClick can recover it
         // without needing a separate per-decoration callback table.
         'data-annotation-id': ann.id,

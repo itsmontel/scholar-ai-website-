@@ -1651,7 +1651,8 @@ const AnalysisPage: React.FC<AnalysisPageProps> = ({ onNavigate, user, onLogout,
           const savedRubricSum = savedRubric && typeof savedRubric === 'object'
             ? Object.values(savedRubric).reduce((sum: number, e) => sum + (e?.score ?? 0), 0)
             : 0;
-          const displayScore = savedRubricSum > 0 ? savedRubricSum : (analysisResults.overall_score ?? null);
+          const savedRubricComplete = !!savedRubric && Object.values(savedRubric).every((e) => typeof e?.score === 'number');
+          const displayScore = savedRubricSum > 0 && savedRubricComplete ? savedRubricSum : (analysisResults.overall_score ?? null);
           setAnalysisSummary({
             overall_score: displayScore,
             grade_estimate: analysisResults.grade_estimate ?? null,
@@ -1677,6 +1678,14 @@ const AnalysisPage: React.FC<AnalysisPageProps> = ({ onNavigate, user, onLogout,
               : []
           );
           setPreviewInfo(!isPaid ? readFreePreview(analysisResults.preview) : null);
+
+          // A free report lives in the editor now (see handleAnalyze).
+          if (!isPaid && analysisResults.isPreview === true && onNavigate) {
+            clearLibraryNavKeys();
+            try { localStorage.removeItem('analysisReturnToEditorDocId'); } catch { /* noop */ }
+            onNavigate('documents', documentId);
+            return;
+          }
 
           clearLibraryNavKeys();
           setError('');
@@ -2171,7 +2180,9 @@ const AnalysisPage: React.FC<AnalysisPageProps> = ({ onNavigate, user, onLogout,
       const rubricSum = rubric && typeof rubric === 'object'
         ? Object.values(rubric).reduce((sum: number, e) => sum + (e?.score ?? 0), 0)
         : 0;
-      const displayScore = rubricSum > 0 ? rubricSum : (result.data.overall_score ?? null);
+      // On a free report most section scores are held back, so their sum is not the score.
+      const rubricComplete = !!rubric && Object.values(rubric).every((e) => typeof e?.score === 'number');
+      const displayScore = rubricSum > 0 && rubricComplete ? rubricSum : (result.data.overall_score ?? null);
       setAnalysisSummary({
         overall_score: displayScore,
         grade_estimate: result.data.grade_estimate ?? null,
@@ -2229,6 +2240,15 @@ const AnalysisPage: React.FC<AnalysisPageProps> = ({ onNavigate, user, onLogout,
       if (wasFirst) trackEvent('first_analysis');
       // Funnel step 2 of 4 — legacy standalone analyzer path.
       trackFunnelStep('analysis_completed', { source: 'analysis_page' });
+
+      // A free grade opens in the editor: the essay with its open comments,
+      // the locked ones marked, and the unlock button beside it. The server
+      // has saved the grade, so the editor loads the same result.
+      const freeCut = (result.data as { isPreview?: boolean }).isPreview === true;
+      if (freeCut && result.data.documentId && result.data.savedAnalysisId && onNavigate) {
+        onNavigate('documents', result.data.documentId);
+        return;
+      }
 
       // Backend already saves analysis (including pasted text → creates document for library)
       // Only call /save if backend didn't save (e.g. legacy path)
@@ -3851,7 +3871,7 @@ const AnalysisPage: React.FC<AnalysisPageProps> = ({ onNavigate, user, onLogout,
                       <div key={key} className="p-4 rounded-xl bg-stone-50 dark:bg-stone-700/50 border-2 border-b-4 border-[#E5E5E5] dark:border-stone-600">
                         <div className="flex justify-between items-center mb-2">
                           <span className="font-extrabold text-stone-800 dark:text-stone-200 capitalize">{key.replace(/_/g, ' ')}</span>
-                          <span className="font-bold text-stone-900 dark:text-stone-100">{Math.round(Number(val.score))}/{val.max_score}</span>
+                          <span className="font-bold text-stone-900 dark:text-stone-100">{typeof val.score === 'number' ? Math.round(val.score) : '?'}/{val.max_score}</span>
                         </div>
                         {val.feedbackLocked ? (
                           <button

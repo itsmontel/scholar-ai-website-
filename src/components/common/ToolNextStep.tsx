@@ -80,7 +80,7 @@ export default function ToolNextStep({ text, tool, onNavigate, signedIn = false 
               <h3 className="m-0 text-[19px] font-black leading-tight text-stone-900 dark:text-stone-50">It is an essay: grade it</h3>
               <p className="m-0 text-[14.5px] font-bold leading-snug text-stone-600 dark:text-stone-400">
                 {canGrade
-                  ? 'An estimated grade, every rubric score and line-by-line comments in about a minute.'
+                  ? 'An estimated grade, a score out of 100 and comments on your essay in about a minute.'
                   : words < FREE_GRADE_MIN_WORDS
                     ? `Grading needs at least ${FREE_GRADE_MIN_WORDS} words. Add ${FREE_GRADE_MIN_WORDS - words} more and this unlocks.`
                     : `Free grades cover up to ${FREE_GRADE_MAX_WORDS.toLocaleString()} words. Grade one section at a time.`}
