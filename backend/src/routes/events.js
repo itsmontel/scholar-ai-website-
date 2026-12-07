@@ -61,6 +61,16 @@ const ALLOWED_EVENTS = new Set([
   'outline_limit_hit',
   'door_flow_closed',
   'door_flow_done',
+  // Free trial (2026-12-07). From the browser: a free user reached a lock,
+  // and clicked an unlock button (props.source says which one).
+  'lock_viewed',
+  'upgrade_clicked',
+  // Written by the server from Stripe webhooks: what actually happened.
+  'trial_started',
+  'trial_canceled',
+  'subscription_started',
+  'payment_succeeded',
+  'subscription_ended',
 ]);
 
 const ALLOWED_PROP_KEYS = new Set([
@@ -71,6 +81,8 @@ const ALLOWED_PROP_KEYS = new Set([
   'tool', 'from', 'ask', 'typed', 'game', 'where', 'paid', 'left',
   // The landing pop-up: which step it was closed on, and how the account was made.
   'step', 'how',
+  // Locks and trial: which tab or part, how much was locked, Stripe status and amount.
+  'tab', 'locked', 'status', 'amount',
 ]);
 
 let tableMissing = false;

@@ -28,7 +28,7 @@ import FlashOfferBanner from '../common/FlashOfferBanner';
 import TodayHome from './TodayHome';
 import WelcomeQuestions, { shouldAskWelcome } from './WelcomeQuestions';
 import TryFlow, { type TryRequest } from '../landing/TryFlow';
-import { FreeGradeHero, FreeReportUnlockBar, readFreePreview, type FreePreviewInfo } from '../common/FreePreviewDivider';
+import { EssayLockCard, FreeGradeHero, FreeReportUnlockBar, readFreePreview, type FreePreviewInfo } from '../common/FreePreviewDivider';
 import { FREE_GRADE_FLOW_KEY } from '../../config/pricing';
 import { useFlashOffer } from '../../hooks/useFlashOffer';
 import GenerationOverlay from '../common/GenerationOverlay';
@@ -720,7 +720,7 @@ function AnalyzePanel({
                 <h1 className="m-0 text-[28px] font-black leading-[1.05] tracking-[-0.02em] sm:text-[38px]">
                   What grade would this <span className="text-[#FFD84D]">get</span>?
                 </h1>
-                <p className="m-0 mt-1.5 text-[15px] font-bold text-[#F3EAFF] sm:text-[16.5px]">Paste your essay. You get an estimated grade, a score out of 100 and notes on your sentences.</p>
+                <p className="m-0 mt-1.5 text-[15px] font-bold text-[#F3EAFF] sm:text-[16.5px]">Paste your essay. The first quarter is marked free, line by line; your grade and the rest come with a 7-day free trial.</p>
               </div>
             </div>
             <div className="rounded-[26px] border-b-[6px] border-[#D9C2F2] bg-white p-4 text-stone-900 shadow-[0_30px_50px_-22px_rgba(42,21,64,0.55)]">
@@ -2511,11 +2511,11 @@ function normalizeRubricRows(raw: unknown): NonNullable<AnalyzerResult['rubric']
   });
 }
 
-/** Free report: the comments the server held back, as neutral marks for the editor and the panel. */
+/** Free report: the comments the server held back. The editor colours them by kind; the wording stays locked. */
 function lockedMarksFrom(preview: FreePreviewInfo | null): AnnotatorAnnotation[] {
   return (preview?.lockedMarks ?? []).map((m) => ({
     id: m.id,
-    type: 'improve' as const,
+    type: m.type,
     startIndex: m.startIndex ?? -1,
     endIndex: m.endIndex ?? -1,
     text: m.text,
@@ -2641,6 +2641,20 @@ function DocumentEditorView({
   const noAnalysesLeft = typeof analysesLeft === 'number' && analysesLeft === 0;
   const [editorMode, setEditorMode] = useState<'draft' | 'report'>('draft');
   const wasAnalyzingRef = useRef(false);
+  // Free report: the essay is blurred after the open quarter and the lock
+  // card sits at the cut. "Hide feedback to edit your draft" gives the
+  // whole draft back until the feedback is shown again. Closing the panel
+  // alone keeps the lock (on phones the panel is a drawer over the essay).
+  const [editingDraft, setEditingDraft] = useState(false);
+  useEffect(() => { setEditingDraft(false); }, [docId]);
+  useEffect(() => { if (analyzerOpen) setEditingDraft(false); }, [analyzerOpen]);
+  const lockFrom = revisionsLocked && freePreview && analyzerResult && !analyzerLoading && editorMode === 'draft' && !editingDraft
+    ? freePreview.cutoffIndex
+    : null;
+  const [lockSlot, setLockSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { if (lockFrom == null) setLockSlot(null); }, [lockFrom]);
+  // On the free plan a rewrite opens the trial screen, not a separate popup.
+  const applyFromPanel = revisionsLocked ? () => onUpgrade('rewrite') : onApplyRevision;
   // Writing help: the editor instance, and the outline this draft was started from (if any).
   const [helpEditor, setHelpEditor] = useState<Editor | null>(null);
   const [essayPlan, setEssayPlan] = useState<EssayPlan | null>(() => readEssayPlan(docId));
@@ -2750,7 +2764,7 @@ function DocumentEditorView({
             suggestion: a.suggestion,
             locked: a.locked,
           })),
-          // Free report: the held-back comments, drawn as neutral dashed marks.
+          // Free report: the held-back comments, in their green, amber or red.
           ...(analyzerResult.lockedMarks ?? []),
         ]
       : undefined,
@@ -2858,6 +2872,10 @@ function DocumentEditorView({
           onUnlock={() => onUpgrade('grade_hero')}
         />
       )}
+      {lockSlot && lockFrom != null && freePreview && createPortal(
+        <EssayLockCard info={freePreview} onUnlock={() => onUpgrade('essay_lock')} onHideFeedback={() => { setEditingDraft(true); onAnalyzerClose(); }} />,
+        lockSlot,
+      )}
       {editorMode === 'report' && analyzerResult && (
         <AnalysisReportView
           title={title}
@@ -2949,6 +2967,8 @@ function DocumentEditorView({
           onSave={handleContentSave}
           annotations={editorAnnotations}
           annotationPreviewRatio={null}
+          lockFrom={lockFrom}
+          onLockSlot={setLockSlot}
           selectedAnnotationId={selectedAnnotationId}
           onAnnotationClick={(id) => onSelectAnnotation(id)}
           onAnnotationHover={onAnnotationHover}
@@ -3082,7 +3102,7 @@ function DocumentEditorView({
               onRerun={openAnalyzeConfirm}
               onClose={onAnalyzerClose}
               onOpenFullReport={openReport}
-              onApplyRevision={onApplyRevision}
+              onApplyRevision={applyFromPanel}
               onRevertRevision={onRevertRevision}
               appliedAnnotationIds={appliedAnnotationIds}
               applyingAnnotationId={applyingAnnotationId}
@@ -3139,7 +3159,7 @@ function DocumentEditorView({
 
                 {revisionsLocked && !noAnalysesLeft && (
                   <p className="mx-auto mt-4 max-w-[16rem] text-[11.5px] font-medium text-stone-400 dark:text-stone-500 leading-relaxed">
-                    A free grade shows your grade, your score and a few of the comments on your essay. The rest of the comments, the section scores, the rewrites and one-click fixes unlock on Pro.{' '}
+                    A free grade marks the first quarter of your essay, line by line. Your grade, your score and the rest of the feedback open with a 7-day free trial of Pro.{' '}
                     <button
                       type="button"
                       onClick={() => onUpgrade('analyze_intro')}
@@ -3183,10 +3203,12 @@ function DocumentEditorView({
                   <rect x="5" y="11" width="14" height="9" rx="2" />
                   <path strokeLinecap="round" d="M8 11V8a4 4 0 0 1 8 0v3" />
                 </svg>
-                Comment locked
+                {hoveredAnnotation.type === 'strong' ? 'Strong point' : hoveredAnnotation.type === 'concern' ? 'Serious concern' : 'Needs work'} · locked
               </p>
               <p className="mt-1 text-[13.5px] font-bold leading-snug text-white">
-                There is a comment on this line. Unlock it to see what it says and get the rewrite.
+                {hoveredAnnotation.type === 'strong'
+                  ? 'Unlock the comment to see why this line works.'
+                  : 'Unlock the comment to see what is wrong here and get the rewrite.'}
               </p>
               <button
                 type="button"
@@ -3242,7 +3264,7 @@ function DocumentEditorView({
               onRerun={openAnalyzeConfirm}
               onClose={onAnalyzerClose}
               onOpenFullReport={openReport}
-              onApplyRevision={onApplyRevision}
+              onApplyRevision={applyFromPanel}
               onRevertRevision={onRevertRevision}
               appliedAnnotationIds={appliedAnnotationIds}
               applyingAnnotationId={applyingAnnotationId}
@@ -3283,7 +3305,7 @@ function DocumentEditorView({
             {noAnalysesLeft ? (
               <p className="text-sm text-stone-600 dark:text-stone-300 font-medium leading-relaxed">
                 {revisionsLocked
-                  ? 'Your free credits for this month are used. They reset on the 1st, or Pro gives you 99 credits a month plus the rewrite behind every comment: $9.99 for your first month, then $19.99.'
+                  ? 'Your free credits for this month are used. They reset on the 1st, or Pro gives you 99 credits a month, your grade and every comment, free for 7 days if you have not tried it.'
                   : 'You\u2019ve used all your analyses for this billing period. Upgrade for more, or wait until your allowance resets.'}
               </p>
             ) : (
@@ -4879,8 +4901,10 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
     if (analyzerPreview) {
       return {
         locked: true,
+        gradeLocked: analyzerPreview.gradeLocked,
         notes: analyzerPreview.hidden.total,
         concerns: analyzerPreview.hidden.concern,
+        improve: analyzerPreview.hidden.improve,
         sections: analyzerPreview.rubricScoresLocked,
         fixes: analyzerPreview.topSuggestionsLocked,
         grade: analyzerResult.gradeEstimate ?? null,

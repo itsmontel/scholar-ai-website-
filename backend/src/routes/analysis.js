@@ -49,6 +49,7 @@ const documentService = require('../services/documentService');
 const subscriptionService = require('../services/subscriptionService');
 const { isGradedFeedback, redactAnalysisPayload, redactAnalysisRow } = require('../services/analysisRedaction');
 const previewStore = require('../services/previewStore');
+const { redactPack, redactPackRow } = require('../services/packRedaction');
 const { finalsFreeActive } = require('../services/creditService');
 
 /** Free accounts see the whole report during the free-for-finals window. */
@@ -1852,7 +1853,7 @@ router.post('/analyze', authenticateToken, validateCreateAnalysis, async (req, r
       message: 'Analysis completed successfully',
       // Free accounts get a taste: the grade, a few comments in full and
       // where the rest are, cut on the server (analysisRedaction.js).
-      data: cutForFree(isPaidUser) && isGradedFeedback(analysisType) ? redactAnalysisPayload(data) : data
+      data: cutForFree(isPaidUser) && isGradedFeedback(analysisType) ? redactAnalysisPayload(data, { content: originalContent }) : data
     });
 
   } catch (error) {
@@ -2055,9 +2056,11 @@ router.get('/quiz-history', authenticateToken, async (req, res) => {
 
     console.log(`Found ${quizHistory.length} quizzes, ${lessonHistory.length} lessons`);
 
+    // Free accounts: study packs come back as their first quarter (packRedaction.js).
+    const cutPacks = cutForFree(isPaidAnalysisTier(getEffectivePlan(req)));
     res.json({
       success: true,
-      data: combinedHistory
+      data: cutPacks ? combinedHistory.map(redactPackRow) : combinedHistory
     });
 
   } catch (error) {
@@ -2093,7 +2096,7 @@ router.get('/quiz/:id', authenticateToken, async (req, res) => {
 
     res.json({
       success: true,
-      data: quiz
+      data: cutForFree(isPaidAnalysisTier(getEffectivePlan(req))) ? redactPackRow(quiz) : quiz
     });
 
   } catch (error) {
@@ -2964,7 +2967,8 @@ router.post('/generate-study-pack', authenticateToken, async (req, res) => {
     res.json({
       success: true,
       message: 'Study pack generated successfully',
-      data: { ...pack, created_at: createdAt },
+      // Free accounts get the first quarter of the pack (packRedaction.js); the saved row stays whole.
+      data: cutForFree(isPaidUser) ? { ...redactPack(pack), created_at: createdAt } : { ...pack, created_at: createdAt },
       generationsUsed: combinedCheck.usage + 1,
       generationLimit: combinedCheck.limit,
       generationsRemaining: combinedCheck.remaining === -1 ? -1 : Math.max(0, combinedCheck.remaining - 1),

@@ -321,7 +321,7 @@ export default function TryFlow({ request, user, onClose, onNavigate, onAuth, on
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               </button>
               <p className="m-0 -mt-2 text-center text-[13px] font-bold text-[#78716C]">
-                Your grade, your score and a sample of the comments are free. No card. The grade is an estimate to guide your revision.
+                Feedback on the first quarter of your essay is free, no card. Your grade comes with a 7-day free trial.
               </p>
             </div>
           )}

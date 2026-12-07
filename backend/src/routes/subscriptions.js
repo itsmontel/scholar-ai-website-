@@ -105,13 +105,11 @@ router.post('/create-checkout-session', authenticateToken, async (req, res) => {
     let effectivePromoCode = typeof promoCode === 'string' && promoCode.trim() ? promoCode.trim() : null;
     const WELCOME_PROMO_CODES = ['NEWCUSTOMER', 'MAY2026'];
 
-    // The $1 trial (7 days, 5 credits) is the front-door offer. One per
-    // email, and never for an account that has subscribed before. The $1
-    // is a one-off line item (createCheckoutSession); the plan then bills
-    // at full price when the trial ends.
-    // creditService.TRIAL_DAYS is 0 since the free first grade replaced
-    // the trial (2026-11-01), so any trialPeriodDays an older client still
-    // sends is ignored and checkout is the plain subscription.
+    // The free trial (creditService.TRIAL_DAYS days, card up front, $0
+    // today) is the front-door offer since 2026-12-07. One per email, and
+    // never for an account that has subscribed before; anyone else gets
+    // the plain subscription. The plan bills at full price when it ends.
+    // TRIAL_DAYS = 0 makes checkout ignore trialPeriodDays.
     const trialsEnabled = require('../services/creditService').TRIAL_DAYS > 0;
     let trialDays =
       trialsEnabled &&
@@ -130,7 +128,7 @@ router.post('/create-checkout-session', authenticateToken, async (req, res) => {
         trialDays = 0;
       }
     }
-    // The $1 trial carries no discount code of any kind.
+    // The trial carries no discount code of any kind.
     if (trialDays > 0) effectivePromoCode = null;
 
     // NEWCUSTOMER (legacy alias: MAY2026) is the auto-applied welcome

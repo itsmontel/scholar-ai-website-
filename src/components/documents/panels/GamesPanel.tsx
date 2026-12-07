@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { openUpgradePaywall } from '../../../utils/paywall';
 
 /* ═══════════════════════════════════════════════════════════════
    GamesPanel: the arcade. Pick one of your study packs at the top,
@@ -101,6 +102,8 @@ export default function GamesPanel({
 
   const play = (g: Game) => {
     const d = picked?.data[g.packField];
+    // A free pack's games arrive locked (packRedaction.js): offer the trial.
+    if (d?.locked) { openUpgradePaywall('games_panel_locked'); return; }
     if (!picked || !d) { onNavigate(g.fallbackPage); return; }
     try {
       localStorage.setItem(g.storageKey, JSON.stringify({
@@ -160,7 +163,7 @@ export default function GamesPanel({
               <div className="flex flex-1 flex-col gap-2 p-[18px]">
                 <h3 className="m-0 text-[22px] font-black text-stone-900 dark:text-stone-50">{g.name}</h3>
                 <p className="m-0 text-[15px] font-bold leading-[1.4] text-stone-600 dark:text-stone-400">
-                  {missing ? 'This pack has no questions for this game. Pick another pack above.' : g.tagline}
+                  {missing ? 'This pack has no questions for this game. Pick another pack above.' : picked?.data[g.packField]?.locked ? `${picked.data[g.packField].questionCount || 'A round of'} questions from this pack, ready to play with the free trial.` : g.tagline}
                 </p>
                 <button
                   type="button"
@@ -168,7 +171,7 @@ export default function GamesPanel({
                   disabled={missing}
                   className="mt-auto inline-flex min-h-[54px] items-center justify-center gap-2.5 rounded-[16px] border-2 border-b-[5px] border-[#46A302] bg-[#58CC02] text-[17px] font-black text-white transition-all enabled:hover:-translate-y-0.5 enabled:active:translate-y-0.5 enabled:active:border-b-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Play
+                  {picked?.data[g.packField]?.locked ? 'Unlock to play' : 'Play'}
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
                 </button>
               </div>

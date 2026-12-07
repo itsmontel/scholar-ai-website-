@@ -37,7 +37,7 @@ export default function PromoBanner({
 }: PromoBannerProps) {
   const trialMode = !WELCOME_DISCOUNT_AT_SIGNUP && TRIAL_DAYS > 0;
   const launchMode = !WELCOME_DISCOUNT_AT_SIGNUP && !trialMode && LAUNCH_OFFER_ENABLED;
-  const label = ctaLabel ?? (trialMode || launchMode ? 'Claim offer' : 'Claim 50% off');
+  const label = trialMode ? 'Start free trial' : ctaLabel ?? (launchMode ? 'Claim offer' : 'Claim 50% off');
   const storageKey = launchMode
     ? `ws_promo_dismissed_${variant}_launch_${STANDARD_MONTHLY_PRICE.pro}`
     : trialMode
@@ -88,7 +88,7 @@ export default function PromoBanner({
   const regionLabel = launchMode
     ? 'Student launch price'
     : trialMode
-      ? `$${TRIAL_PRICE} trial`
+      ? `${TRIAL_DAYS}-day free trial`
       : 'First month discount';
 
   return (
@@ -127,8 +127,9 @@ export default function PromoBanner({
               </>
             ) : trialMode ? (
               <>
-                <span className={accent}>New student offer:</span>
-                {' '}Try everything for ${TRIAL_PRICE} today
+                <span className={accent}>{TRIAL_DAYS} days free:</span>
+                {' '}every comment, your grade and one-click fixes
+                <span className="hidden sm:inline"> · $0 today, cancel anytime</span>
               </>
             ) : (
             <>

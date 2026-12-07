@@ -244,6 +244,13 @@ async function handleSubscriptionCreated(subscription) {
     // checkout.session.completed records this too. Recording it here as
     // well means one missed webhook can't leave a trial unrecorded, which
     // would let the same email trial again after deleting the account.
+    // Funnel: the server's record of a trial or a paid plan starting.
+    require('./events').recordServerEvent(
+      subscription.status === 'trialing' ? 'trial_started' : 'subscription_started',
+      user.id,
+      { plan, status: subscription.status },
+    );
+
     if (subscription.status === 'trialing' && user.email) {
       try {
         await subscriptionService.recordTrialUsage(user.email, subscription.customer, plan);
@@ -280,6 +287,10 @@ async function handleSubscriptionUpdated(subscription) {
 
     // Update subscription in database using PostgreSQL
     const cancelAtPeriodEnd = Boolean(subscription.cancel_at_period_end);
+    // Funnel: cancelled while still in the free trial (may repeat on later updates; count distinct users).
+    if (cancelAtPeriodEnd && subscription.status === 'trialing') {
+      require('./events').recordServerEvent('trial_canceled', user.id, { plan, status: subscription.status });
+    }
     await query(
       `UPDATE subscriptions SET
         plan = $1,
@@ -371,6 +382,9 @@ async function handleSubscriptionDeleted(subscription) {
 
     const user = userResult.rows[0];
 
+    // Funnel: the plan (or the trial) has ended.
+    require('./events').recordServerEvent('subscription_ended', user.id, { status: subscription.status });
+
     // Update subscription status in database using PostgreSQL
     await query(
       `UPDATE subscriptions SET
@@ -453,6 +467,15 @@ async function handleInvoicePaymentSucceeded(invoice) {
     }
 
     const user = userResult.rows[0];
+
+    // Funnel: money actually taken. A trial's $0 first invoice is not counted;
+    // the first charge after a trial has reason 'subscription_cycle'.
+    if (Number(invoice.amount_paid) > 0) {
+      require('./events').recordServerEvent('payment_succeeded', user.id, {
+        amount: Math.round(Number(invoice.amount_paid)) / 100,
+        reason: typeof invoice.billing_reason === 'string' ? invoice.billing_reason : undefined,
+      });
+    }
 
     // Update subscription status to active using PostgreSQL
     await query(

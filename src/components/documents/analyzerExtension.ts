@@ -93,10 +93,20 @@ export interface AnnotatorAnnotation {
   comment?: string;
   /** Optional — analyzer suggestion, surfaced as the tooltip footer + Apply target. */
   suggestion?: string;
-  /** Free report: a comment the server held back. Only its place in the
-   *  essay is known (no kind, no wording), so it is drawn as a neutral
-   *  dashed mark that opens the upgrade. */
+  /** Free report: a comment the server held back. Its place and kind are
+   *  known, its wording is not: same colour, and hovering it offers the upgrade. */
   locked?: boolean;
+}
+
+/**
+ * Free report: where the open feedback ends. Everything after `from` (a
+ * plain-text offset, like the annotations') is blurred, and an empty slot
+ * is placed after the paragraph holding the cut; `onSlot` receives that
+ * element so the page can render the lock card into it.
+ */
+export interface AnalyzerLock {
+  from: number;
+  onSlot?: (el: HTMLElement) => void;
 }
 
 export interface AnalyzerHighlightsOptions {
@@ -112,26 +122,60 @@ export interface AnalyzerHighlightsOptions {
   previewRatio?: number | null;
   /** Upgrade CTA for locked comment tooltips (handled in the page). */
   onUpgrade?: () => void;
+  /** Free report: blur everything after the cut and leave a slot for the lock card. */
+  lock?: AnalyzerLock | null;
 }
 
 const PLUGIN_KEY = new PluginKey<{
   annotations: AnnotatorAnnotation[];
   selectedAnnotationId: string | null;
+  lock: AnalyzerLock | null;
   decorations: DecorationSet;
 }>('writescholar-analyzer-highlights');
+
+/** Blur the text after the cut and put the lock card's slot after the paragraph it falls in. */
+function lockDecorations(doc: PmNode, spans: ReturnType<typeof buildPlainOffsetIndex>, lock: AnalyzerLock): Decoration[] {
+  const end = doc.content.size;
+  let from = plainToPm(spans, Math.max(0, lock.from));
+  if (from == null) {
+    // Past the last text (an essay edited shorter): nothing left to blur.
+    const last = spans[spans.length - 1];
+    from = last ? last.pmTo : end;
+  }
+  from = Math.min(Math.max(1, from), end);
+  const $from = doc.resolve(from);
+  const slotAt = $from.depth >= 1 ? $from.after(1) : end;
+  const out: Decoration[] = [];
+  if (from < end) out.push(Decoration.inline(from, end, { class: 'ws-locked-text', 'aria-hidden': 'true' }));
+  out.push(
+    Decoration.widget(
+      slotAt,
+      () => {
+        const el = document.createElement('div');
+        el.className = 'ws-lock-slot';
+        el.contentEditable = 'false';
+        lock.onSlot?.(el);
+        return el;
+      },
+      // Same key every time, so the slot (and the card rendered into it) survives edits.
+      { key: 'ws-essay-lock', side: -1, ignoreSelection: true, stopEvent: () => true },
+    ),
+  );
+  return out;
+}
 
 /** Tailwind-y class lookup per type. Inline the ring colour because
  *  the selected state needs to *win* over the base mark colour. */
 function classFor(type: AnnotationType, selected: boolean, locked = false): string {
-  // A locked comment on a free report: the place is marked, its kind is not.
-  const lockedBase =
-    'ws-locked-mark bg-[#F3EAFF] dark:bg-[#A560E8]/20 underline decoration-dashed decoration-[#A560E8] decoration-2 underline-offset-4 cursor-pointer';
-  const base = locked ? lockedBase :
+  // A locked comment on a free report keeps its green, amber or red; only
+  // the wording is held back (the tooltip and the panel show the lock).
+  const colour =
     type === 'strong'
       ? 'bg-[#E5F8D0]/60 dark:bg-[#58CC02]/15 underline decoration-[#58CC02] decoration-2 underline-offset-4 cursor-pointer'
       : type === 'improve'
         ? 'bg-[#FFF4E0]/70 dark:bg-[#FF9600]/15 underline decoration-[#FF9600] decoration-2 underline-offset-4 cursor-pointer'
-        : 'bg-[#FFE8E8]/70 dark:bg-[#FF4B4B]/15 underline decoration-[#FF4B4B] decoration-2 underline-offset-4';
+        : 'bg-[#FFE8E8]/70 dark:bg-[#FF4B4B]/15 underline decoration-[#FF4B4B] decoration-2 underline-offset-4 cursor-pointer';
+  const base = locked ? `ws-locked-mark ${colour}` : colour;
   return selected ? `${base} ring-2 ring-[#A560E8] ring-offset-1 ring-offset-white dark:ring-offset-stone-900 rounded` : base;
 }
 
@@ -193,13 +237,14 @@ function decorationsFromAnnotations(
   selectedAnnotationId: string | null,
   _previewRatio: number | null = null,
   _onUpgrade?: () => void,
+  lock: AnalyzerLock | null = null,
 ): DecorationSet {
-  if (!annotations.length) return DecorationSet.empty;
+  if (!annotations.length && !lock) return DecorationSet.empty;
   const spans = buildPlainOffsetIndex(doc);
   const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
   const decorations: Decoration[] = [];
   for (const ann of annotations) {
-    // Open comments get their colour; locked ones (free report) a neutral mark.
+    // Every comment gets its colour, open or locked (free report).
     let from = plainToPm(spans, ann.startIndex);
     let to = plainToPm(spans, ann.endIndex);
     // The stored offsets drift: nested blocks (lists / blockquotes)
@@ -235,6 +280,7 @@ function decorationsFromAnnotations(
     );
   }
 
+  if (lock) decorations.push(...lockDecorations(doc, spans, lock));
   return DecorationSet.create(doc, decorations);
 }
 
@@ -247,6 +293,7 @@ export const AnalyzerHighlights = Extension.create<AnalyzerHighlightsOptions>({
       onAnnotationClick: undefined,
       previewRatio: null,
       onUpgrade: undefined,
+      lock: null,
     };
   },
   addProseMirrorPlugins() {
@@ -258,27 +305,29 @@ export const AnalyzerHighlights = Extension.create<AnalyzerHighlightsOptions>({
           init: (_, { doc }) => ({
             annotations: optsRef.annotations,
             selectedAnnotationId: optsRef.selectedAnnotationId,
-            decorations: decorationsFromAnnotations(doc, optsRef.annotations, optsRef.selectedAnnotationId, optsRef.previewRatio ?? null, optsRef.onUpgrade),
+            lock: optsRef.lock ?? null,
+            decorations: decorationsFromAnnotations(doc, optsRef.annotations, optsRef.selectedAnnotationId, optsRef.previewRatio ?? null, optsRef.onUpgrade, optsRef.lock ?? null),
           }),
           apply(tr, prev) {
             // Allow imperative refresh via meta — we trigger this
             // from `setAnalyzerAnnotations()` below.
-            const meta = tr.getMeta(PLUGIN_KEY) as { annotations?: AnnotatorAnnotation[]; selectedAnnotationId?: string | null } | undefined;
+            const meta = tr.getMeta(PLUGIN_KEY) as { annotations?: AnnotatorAnnotation[]; selectedAnnotationId?: string | null; lock?: AnalyzerLock | null } | undefined;
             if (meta) {
               const next = {
                 annotations: meta.annotations ?? prev.annotations,
                 selectedAnnotationId: meta.selectedAnnotationId !== undefined ? meta.selectedAnnotationId : prev.selectedAnnotationId,
+                lock: meta.lock !== undefined ? meta.lock : prev.lock,
               };
               return {
                 ...next,
-                decorations: decorationsFromAnnotations(tr.doc, next.annotations, next.selectedAnnotationId, optsRef.previewRatio ?? null, optsRef.onUpgrade),
+                decorations: decorationsFromAnnotations(tr.doc, next.annotations, next.selectedAnnotationId, optsRef.previewRatio ?? null, optsRef.onUpgrade, next.lock),
               };
             }
             // Doc changed → re-map decorations against the new doc.
             if (tr.docChanged) {
               return {
                 ...prev,
-                decorations: decorationsFromAnnotations(tr.doc, prev.annotations, prev.selectedAnnotationId, optsRef.previewRatio ?? null, optsRef.onUpgrade),
+                decorations: decorationsFromAnnotations(tr.doc, prev.annotations, prev.selectedAnnotationId, optsRef.previewRatio ?? null, optsRef.onUpgrade, prev.lock),
               };
             }
             return prev;
@@ -348,9 +397,10 @@ export function setAnalyzerAnnotations(
   editor: any,
   annotations: AnnotatorAnnotation[],
   selectedAnnotationId: string | null = null,
+  lock: AnalyzerLock | null = null,
 ) {
   if (!editor || editor.isDestroyed) return;
-  const tr = editor.state.tr.setMeta(PLUGIN_KEY, { annotations, selectedAnnotationId });
+  const tr = editor.state.tr.setMeta(PLUGIN_KEY, { annotations, selectedAnnotationId, lock });
   editor.view.dispatch(tr);
 }
 

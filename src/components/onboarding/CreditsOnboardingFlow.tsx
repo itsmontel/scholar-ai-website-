@@ -453,7 +453,7 @@ export default function CreditsOnboardingFlow({
                     {PAID_TRIAL ? `Your ${TRIAL_DAYS} days for $${TRIAL_PRICE}` : `Your free grade each month`}
                   </div>
                   <div className="text-[12px] font-extrabold text-[#7A5A00] dark:text-[#F5D670]">
-                    {PAID_TRIAL ? `${TRIAL_CREDITS} credits · every comment and fix unlocked` : 'Your grade, your score and a sample of the comments · resets monthly'}
+                    {PAID_TRIAL ? `${TRIAL_CREDITS} credits · every comment and fix unlocked` : 'Feedback on the first quarter of each essay · resets monthly'}
                   </div>
                 </div>
                 <div className="flex gap-0.5">

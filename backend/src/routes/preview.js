@@ -78,7 +78,9 @@ router.post('/study-pack', async (req, res) => {
   try {
     const pack = await aiAnalysisService.generateStudyPack(input, 'free', { inputType });
     const token = previewStore.putPreview('pack', { pack, inputType, input });
-    res.json({ success: true, token, data: { ...pack, created_at: new Date().toISOString() } });
+    // Before sign-up the pack is the free one: its first quarter (packRedaction.js). The
+    // whole pack is kept with the token so the account claims it without a second run.
+    res.json({ success: true, token, data: { ...require('../services/packRedaction').redactPack(pack), created_at: new Date().toISOString() } });
   } catch (error) {
     console.error('Preview study pack error:', error);
     res.status(500).json({ success: false, message: 'That did not work. Please try again.' });

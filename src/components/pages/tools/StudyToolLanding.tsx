@@ -221,7 +221,7 @@ const COPY: Record<StudyToolVariant, Copy> = {
       `${FREE_CREDITS} credits a month. One essay report costs 2 credits.`,
       FINALS
         ? `Until ${FINALS_FREE_LABEL}: ${FINALS_FREE_CREDITS} credits a month, and every report is complete.`
-        : 'A free report shows your grade, your score and a sample of the comments.',
+        : 'A free report marks the first quarter of your essay. Your grade comes with a 7-day free trial.',
       `Essays from ${FREE_GRADE_MIN_WORDS} to ${FREE_GRADE_MAX_WORDS.toLocaleString('en-US')} words.`,
     ],
     closingSub: 'Make a free account and grade your first essay. No card needed.',
@@ -233,7 +233,7 @@ const COPY: Record<StudyToolVariant, Copy> = {
       { title: 'Leave time for a second pass', body: 'Grade a draft a day or two before the deadline, so you can act on what it finds.' },
     ],
     faqs: [
-      { q: 'Is the essay checker free?', a: `Yes, with a free account and no card. A free account gets ${FREE_CREDITS} credits a month and one essay report costs 2 credits. ${FINALS ? `Until ${FINALS_FREE_LABEL} that is ${FINALS_FREE_CREDITS} credits a month and every report is complete.` : 'A free report shows your grade, your score and a sample of the comments; paid plans show every comment, every section score and the rewrites.'}` },
+      { q: 'Is the essay checker free?', a: `Yes, with a free account and no card. A free account gets ${FREE_CREDITS} credits a month and one essay report costs 2 credits. ${FINALS ? `Until ${FINALS_FREE_LABEL} that is ${FINALS_FREE_CREDITS} credits a month and every report is complete.` : 'A free report marks the first quarter of your essay line by line; your grade, every comment, every section score and the rewrites come with a 7-day free trial of Pro.'}` },
       { q: 'Is the grade accurate?', a: 'It is an estimate, written by AI against a general academic rubric. Use it to find weak spots, not as your official mark.' },
       { q: 'What can I give it?', a: `Paste the text, or import a Word, PDF or plain text file. An essay needs at least ${FREE_GRADE_MIN_WORDS} words.` },
       ACCOUNT_FAQ,

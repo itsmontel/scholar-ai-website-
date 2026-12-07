@@ -281,15 +281,13 @@ export default function DoorsHero({ wide, onNavigate, onPackSubmit, onEssaySubmi
       </div>
 
       <div className="relative z-10 px-4 pb-4 pt-20 sm:px-6 sm:pb-0 sm:pt-24 lg:px-8 lg:pt-24">
-        {/* Trust pill, as on the previous purple hero. */}
-        <p className="absolute left-1/2 top-8 z-20 sm:top-10 lg:top-12 m-0 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-b-[3px] border-stone-300 bg-white py-0.5 pl-1 pr-2.5 shadow-[0_8px_20px_-8px_rgba(0,0,0,0.32)] sm:gap-2 sm:py-1 sm:pr-3">
-          <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-b-[3px] border-[#46A302] bg-[#58CC02] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] sm:h-6 sm:w-6">
-            <svg className="h-2.5 w-2.5 text-white sm:h-3 sm:w-3" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z" />
-            </svg>
+        {/* Free-to-start pill: what it costs to begin, which is nothing. */}
+        <p className="absolute left-1/2 top-8 z-20 sm:top-10 lg:top-12 m-0 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-b-[3px] border-stone-300 bg-white py-0.5 pl-1 pr-2.5 sm:gap-2 sm:py-1 sm:pr-3">
+          <span aria-hidden className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-b-[3px] border-[#46A302] bg-[#58CC02] sm:h-6 sm:w-6">
+            <svg className="h-2.5 w-2.5 text-white sm:h-3 sm:w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
           </span>
-          <span className="text-[10.5px] font-extrabold tracking-tight text-stone-800 sm:text-[12px]">
-            Trusted by <span className="tabular-nums text-[#58CC02]">50,000+</span> students worldwide
+          <span className="text-[11px] font-extrabold tracking-tight text-stone-800 sm:text-[12.5px]">
+            <span className="text-[#46A302]">Free to start</span> · no card, no payment
           </span>
         </p>
 
@@ -335,7 +333,7 @@ export default function DoorsHero({ wide, onNavigate, onPackSubmit, onEssaySubmi
           </h1>
 
           <h2 className="m-0 mt-8 max-w-[40rem] text-base font-semibold leading-snug text-white sm:mt-10 sm:text-lg lg:text-[1.15rem]">
-            <span className="font-extrabold">WriteScholar</span> the all-in-one AI study system to{' '}
+            <span className="font-extrabold">WriteScholar</span> is the all-in-one AI study system to{' '}
             <span className="font-extrabold text-[#FFC800]">study for any exam</span>,{' '}
             <span className="font-extrabold text-[#FFC800]">write better essays</span>, and{' '}
             <span className="font-extrabold text-[#FFC800]">get higher grades</span>.
@@ -446,8 +444,19 @@ export default function DoorsHero({ wide, onNavigate, onPackSubmit, onEssaySubmi
             )}
           </div>
 
-          <p className="m-0 mt-3 text-[12px] font-bold text-[#EBDDFB] sm:text-[13px]">
-            About 30 seconds to get started. No card needed.
+          {/* What is free, said plainly: the strongest reason to try it today. */}
+          <ul className="m-0 mt-4 flex list-none flex-wrap items-center justify-center gap-2 p-0">
+            {['Essay outlines, free', 'Study packs, free to try', 'Essay feedback, free to try'].map((t) => (
+              <li key={t} className="m-0 inline-flex items-center gap-1.5 rounded-full bg-white/15 py-1 pl-1.5 pr-3 text-[13px] font-extrabold text-white sm:text-[14px]">
+                <span aria-hidden className="flex h-5 w-5 items-center justify-center rounded-full bg-[#58CC02]">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                </span>
+                {t}
+              </li>
+            ))}
+          </ul>
+          <p className="m-0 mt-2.5 text-[12.5px] font-bold text-[#EBDDFB] sm:text-[13.5px]">
+            Every month, with a free account. No card, no payment, about 30 seconds to start.
           </p>
 
           {/* Stats strip. */}

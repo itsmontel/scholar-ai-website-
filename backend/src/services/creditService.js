@@ -8,7 +8,8 @@
  *            essay grades, or four study packs
  *   Top-ups  bought credits (TOPUP_PACKS) that last TOPUP_MONTHS months,
  *            sit outside the cap and are spent after the plan's credits
- *   Trial    retired 2026-11-01 (TRIAL_DAYS = 0); constants kept for old copy
+ *   Trial    TRIAL_DAYS days free (Stripe trial, card up front, $0 today)
+ *            with TRIAL_CREDITS credits; then Pro bills. Back since 2026-12-07.
  *   Pro      99 credits per billing period
  *   Premium  199 credits per billing period
  *
@@ -39,11 +40,13 @@ const supabaseServiceRole = createClient(
 );
 
 const CREDIT_CAP = 499;
-const TRIAL_CREDITS = 5;
-// The $1 trial is retired: the front door is now a free first grade
-// (FREE_CREDITS a month, no card). 0 makes checkout ignore any
-// trialPeriodDays a client still sends.
-const TRIAL_DAYS = 0;
+// Free trial (2026-12-07): 7 days of Pro, card taken at checkout, $0
+// today (TRIAL_FEE_CENTS in subscriptionService defaults to 0). One per
+// inbox and never for an account that has subscribed before. 20 credits
+// is 10 essay grades: room to grade, revise and grade again, with a
+// ceiling on model cost. 0 days makes checkout ignore trialPeriodDays.
+const TRIAL_CREDITS = 20;
+const TRIAL_DAYS = 7;
 const MONTHLY_CREDITS = { pro: 99, premium: 199 };
 // Free credits per calendar month for accounts without a paid plan. One
 // credit is one essay grade or one study pack.

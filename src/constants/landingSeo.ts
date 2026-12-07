@@ -13,11 +13,12 @@
  * title and H1.
  *
  * Title: 60 characters or fewer, leads with "Free", brand last.
- * Description: 150 to 160 characters, covers both doors, ends with the
- * risk reversal ("Free to start, no card.").
+ * Description: 150 to 160 characters, covers both doors, then the risk
+ * reversal ("Free to start, no card.") and the 7-day free trial (2026-12-07).
+ * Never promise a free grade on its own: free accounts see the first quarter.
  */
 export const LANDING_PAGE_TITLE =
   "Free AI Essay Writer, Grader and Study Packs | WriteScholar";
 
 export const LANDING_META_DESCRIPTION =
-  "Plan and write your essay with AI help, then get a professor-style grade and fixes. Study packs, flashcards and quizzes too. Free to start, no card needed.";
+  "Get your essay marked line by line, see your grade, and turn notes into flashcards, quizzes and games. Free to start, no card. Pro free for 7 days.";

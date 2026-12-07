@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { AnnotatorAnnotation, AnnotationType } from './analyzerExtension';
-import { UPGRADE_CTA_FOOTNOTE } from '../../config/pricing';
-import { LockedKindChips, UnlockButton, type FreePreviewInfo } from '../common/FreePreviewDivider';
+import { LockedKindChips, UnlockButton, UnlockFinePrint, type FreePreviewInfo } from '../common/FreePreviewDivider';
 
 /* ═══════════════════════════════════════════════════════════════
    AnalyzerPanel — side panel rendered next to the editor when an
@@ -47,7 +46,7 @@ export interface AnalyzerResult {
   comprehensiveText?: string;
   /** Free report: how many top fixes the server held back. */
   lockedTopSuggestions?: number;
-  /** Free report: comments the server held back. A place in the essay, no kind, no wording. */
+  /** Free report: comments the server held back. A place in the essay and a kind, no wording. */
   lockedMarks?: AnnotatorAnnotation[];
 }
 
@@ -191,6 +190,21 @@ function ScoreCard({
             {loading ? '…' : 'Re-run'}
           </button>
         </div>
+        {teaser && typeof overallScore !== 'number' && !gradeEstimate ? (
+          <button
+            type="button"
+            onClick={() => onUpgrade?.('grade')}
+            className="mt-2.5 flex w-full items-center gap-3 rounded-xl bg-white/15 px-3 py-2.5 text-left transition-colors hover:bg-white/25"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-b-[3px] border-[#D4A300] bg-[#FFC800] text-[#5B2391]">
+              <LockIcon className="w-5 h-5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[16px] font-black leading-tight">Your grade is locked</span>
+              <span className="mt-0.5 block text-[12px] font-bold leading-snug text-white/80">Your grade and score out of 100 open with the free trial</span>
+            </span>
+          </button>
+        ) : (
         <div className="mt-2 flex items-baseline gap-3">
           {typeof overallScore === 'number' && (
             <span className="text-2xl sm:text-3xl font-extrabold tabular-nums leading-none">
@@ -204,6 +218,7 @@ function ScoreCard({
             </span>
           )}
         </div>
+        )}
         {(typeof overallScore === 'number' || gradeEstimate) && (
           <p className="mt-1.5 text-[10px] font-bold text-white/70 leading-snug">
             Estimated grade & score — an AI guide for revision, not your official grade.
@@ -302,11 +317,13 @@ function LockedCommentCard({
   onClick: () => void;
   onUnlock: () => void;
 }) {
+  const meta = TYPE_META[mark.type] ?? TYPE_META.improve;
   return (
     <div
       data-card-annotation-id={mark.id}
-      className={`rounded-xl border-2 border-dashed ${selected ? 'border-[#A560E8] ring-2 ring-[#A560E8]/30' : 'border-[#D9C2F2] dark:border-stone-700'} bg-[#FBF8FF] dark:bg-stone-900 overflow-hidden`}
+      className={`relative rounded-xl border-2 ${selected ? 'border-[#A560E8] ring-2 ring-[#A560E8]/30' : 'border-stone-200 dark:border-stone-700'} bg-white dark:bg-stone-900 overflow-hidden`}
     >
+      <div className={`absolute left-0 top-0 bottom-0 w-1 ${meta.bar}`} aria-hidden />
       <button
         type="button"
         onClick={onClick}
@@ -316,8 +333,14 @@ function LockedCommentCard({
         <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#F3EAFF] text-[#7733B5] dark:bg-[#A560E8]/20 dark:text-[#C9A0F0]">
           <LockIcon />
         </span>
-        <span className="min-w-0 text-[12.5px] italic text-stone-600 dark:text-stone-300 leading-snug line-clamp-2">
-          {mark.text ? <>&ldquo;{mark.text}&rdquo;</> : 'A comment on your essay'}
+        <span className="min-w-0">
+          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[9px] font-extrabold uppercase tracking-wider ${meta.chip}`}>
+            <span className={`inline-block w-1.5 h-1.5 rounded-full ${meta.dot}`} aria-hidden />
+            {meta.label}
+          </span>
+          <span className="mt-1 block text-[12.5px] italic text-stone-600 dark:text-stone-300 leading-snug line-clamp-2">
+            {mark.text ? <>&ldquo;{mark.text}&rdquo;</> : 'A comment on your essay'}
+          </span>
         </span>
       </button>
       <button
@@ -556,40 +579,6 @@ export default function AnalyzerPanel({
               />
             </div>
 
-            {/* Free report: what is locked on this essay, in real numbers. */}
-            {teaser && preview && preview.hidden.total > 0 && (
-              <button
-                type="button"
-                onClick={() => onUpgrade?.('locked_summary')}
-                className="block w-full rounded-2xl border-2 border-b-4 border-[#D9C2F2] bg-[#F3EAFF] px-4 py-4 text-left transition-colors hover:bg-[#EADCFB] dark:border-[#8A48C7]/50 dark:bg-[#A560E8]/12"
-              >
-                <span className="flex items-center gap-2 text-[17px] font-black leading-tight text-[#5B2391] dark:text-[#DCC2F7]">
-                  <LockIcon className="w-4 h-4" />
-                  {preview.hidden.total} {preview.hidden.total === 1 ? 'comment' : 'comments'} locked
-                </span>
-                <span className="mt-1 block text-[13px] font-bold leading-snug text-stone-600 dark:text-stone-300">
-                  You can read {openCount} of the {preview.total} on this essay.
-                </span>
-                <span className="mt-2.5 block">
-                  <LockedKindChips hidden={preview.hidden} />
-                </span>
-                <span className="mt-3 block space-y-1.5 text-[13px] font-bold leading-snug text-stone-700 dark:text-stone-200">
-                  {[
-                    'What is wrong with each flagged line',
-                    'A rewrite for each one, applied in a click',
-                    lockedFixes > 0 ? `Your top ${lockedFixes} ${lockedFixes === 1 ? 'fix' : 'fixes'}, in order` : '',
-                    preview.rubricScoresLocked > 0 ? `${preview.rubricScoresLocked} more section ${preview.rubricScoresLocked === 1 ? 'score' : 'scores'} and the feedback on each` : '',
-                    'The full written report',
-                  ].filter(Boolean).map((line) => (
-                    <span key={line} className="flex items-start gap-2">
-                      <span className="mt-0.5 text-[#8A48C7] dark:text-[#C9A0F0]"><LockIcon /></span>
-                      <span>{line}</span>
-                    </span>
-                  ))}
-                </span>
-              </button>
-            )}
-
             {result.topSuggestions && result.topSuggestions.length > 0 && (
               <div className="relative rounded-2xl border-2 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 px-4 py-3 overflow-hidden">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#A560E8] mb-2">Top suggestions</p>
@@ -608,7 +597,7 @@ export default function AnalyzerPanel({
 
             {teaser && openCount > 0 && (
               <p className="px-1 text-[11px] font-extrabold uppercase tracking-[0.14em] text-stone-500 dark:text-stone-400">
-                {openCount} {openCount === 1 ? 'comment' : 'comments'} you can read
+                Feedback on the first quarter · {openCount} {openCount === 1 ? 'comment' : 'comments'}
               </p>
             )}
 
@@ -648,6 +637,46 @@ export default function AnalyzerPanel({
                 );
               })}
             </div>
+
+            {/* Free report: everything after the first quarter, in real numbers. */}
+            {teaser && preview && (
+              <button
+                type="button"
+                onClick={() => onUpgrade?.('locked_summary')}
+                className="block w-full rounded-2xl border-2 border-b-4 border-[#D9C2F2] bg-[#F3EAFF] px-4 py-4 text-left transition-colors hover:bg-[#EADCFB] dark:border-[#8A48C7]/50 dark:bg-[#A560E8]/12"
+              >
+                <span className="flex items-center gap-2.5 text-[17px] font-black leading-tight text-[#5B2391] dark:text-[#DCC2F7]">
+                  <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-b-[3px] border-[#D4A300] bg-[#FFC800] text-[#5B2391]">
+                    <LockIcon className="w-4 h-4" />
+                  </span>
+                  The rest of your essay
+                </span>
+                {preview.hidden.total > 0 && (
+                  <>
+                    <span className="mt-2 block text-[14px] font-bold leading-snug text-stone-700 dark:text-stone-200">
+                      {preview.hidden.total} more {preview.hidden.total === 1 ? 'comment' : 'comments'} after the first quarter:
+                    </span>
+                    <span className="mt-2 block">
+                      <LockedKindChips hidden={preview.hidden} />
+                    </span>
+                  </>
+                )}
+                <span className="mt-3 block space-y-1.5 text-[13px] font-bold leading-snug text-stone-700 dark:text-stone-200">
+                  {[
+                    preview.gradeLocked ? 'Your grade and score out of 100' : '',
+                    preview.hidden.total > 0 ? 'What each comment says, with its fix' : '',
+                    preview.rubricScoresLocked > 0 ? `${preview.rubricScoresLocked} more section ${preview.rubricScoresLocked === 1 ? 'score' : 'scores'}, with feedback` : '',
+                    lockedFixes > 0 ? `Your top ${lockedFixes} ${lockedFixes === 1 ? 'fix' : 'fixes'}, in order` : '',
+                    'One-click rewrites and the full written report',
+                  ].filter(Boolean).map((line) => (
+                    <span key={line} className="flex items-start gap-2">
+                      <span className="mt-0.5 text-[#8A48C7] dark:text-[#C9A0F0]"><LockIcon /></span>
+                      <span>{line}</span>
+                    </span>
+                  ))}
+                </span>
+              </button>
+            )}
 
             {/* Free report: the locked comments, each with the student's
                 own line so they can see exactly what was flagged. */}
@@ -732,12 +761,8 @@ export default function AnalyzerPanel({
       {/* Free plan: the upgrade stays in reach while scrolling the notes. */}
       {revisionsLocked && result && !loading && onUpgrade && (
         <div className="shrink-0 border-t border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 px-4 pt-3.5 pb-3.5">
-          <UnlockButton
-            onClick={() => onUpgrade('panel_footer')}
-            label={teaser ? 'Unlock my full feedback' : 'Unlock one-click fixes'}
-            className="w-full"
-          />
-          <p className="mt-2 text-center text-[11.5px] font-bold text-stone-500 dark:text-stone-400">{UPGRADE_CTA_FOOTNOTE}</p>
+          <UnlockButton onClick={() => onUpgrade('panel_footer')} className="w-full" size="md" />
+          <UnlockFinePrint className="mt-2 text-center text-stone-500 dark:text-stone-400" />
         </div>
       )}
 

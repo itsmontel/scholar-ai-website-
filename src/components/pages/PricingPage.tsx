@@ -145,8 +145,8 @@ const PricingPage = ({ onNavigate, user, onLogout }: PricingPageProps) => {
             billingCycle: billingCycle as 'monthly' | 'yearly',
             successUrl: `${window.location.origin}/dashboard?payment=success`,
             cancelUrl: `${window.location.origin}/dashboard?payment=cancelled`,
-            // Trials are retired (TRIAL_DAYS = 0); the spread below is a no-op. The
-            // backend drops it for anyone who has trialed or paid before.
+            // The free trial (TRIAL_DAYS days, $0 today). The backend drops it
+            // for anyone who has trialed or paid before.
             ...(newCustomer && TRIAL_DAYS > 0 ? { trialPeriodDays: TRIAL_DAYS } : {}),
             // Trial checkout is list price after the trial. Campaign
             // codes (winback) only attach when there is no trial.
@@ -263,9 +263,9 @@ const PricingPage = ({ onNavigate, user, onLogout }: PricingPageProps) => {
       limitations: [],
       popular: true,
       buttonText: !user
-        ? TRIAL_DAYS > 0 ? `Try ${TRIAL_DAYS} days for $${TRIAL_PRICE}` : 'Start Pro'
+        ? TRIAL_DAYS > 0 ? `Start ${TRIAL_DAYS}-day free trial` : 'Start Pro'
         : currentPlan === 'free'
-          ? newCustomer && TRIAL_DAYS > 0 ? `Try ${TRIAL_DAYS} days for $${TRIAL_PRICE}` : 'Start Pro'
+          ? newCustomer && TRIAL_DAYS > 0 ? `Start ${TRIAL_DAYS}-day free trial` : 'Start Pro'
           : 'Switch to Pro',
       buttonAction: () => handlePlanAction('pro'),
     },
@@ -286,9 +286,9 @@ const PricingPage = ({ onNavigate, user, onLogout }: PricingPageProps) => {
       limitations: [],
       popular: false,
       buttonText: !user
-        ? TRIAL_DAYS > 0 ? `Try Premium for $${TRIAL_PRICE}` : 'Start Premium'
+        ? TRIAL_DAYS > 0 ? `Try Premium free for ${TRIAL_DAYS} days` : 'Start Premium'
         : currentPlan === 'free'
-          ? newCustomer && TRIAL_DAYS > 0 ? `Try Premium for $${TRIAL_PRICE}` : 'Start Premium'
+          ? newCustomer && TRIAL_DAYS > 0 ? `Try Premium free for ${TRIAL_DAYS} days` : 'Start Premium'
           : 'Switch to Premium',
       buttonAction: () => handlePlanAction('premium'),
     }
@@ -387,7 +387,7 @@ const PricingPage = ({ onNavigate, user, onLogout }: PricingPageProps) => {
               Stop losing marks you could have kept
             </h1>
             <p className="text-base sm:text-lg text-stone-600 dark:text-stone-400 leading-relaxed font-medium">
-              {FREE_PLAN_SUMMARY_SHORT}. A free grade shows your grade, your score and a sample of the comments. Pro opens every comment, the rewrites and one-click fixes: $9.99 for your first month, then $19.99 a month.
+              {FREE_PLAN_SUMMARY_SHORT}. A free grade marks the first quarter of your essay. Pro opens your grade, every comment, the rewrites and one-click fixes: free for 7 days, then $19.99 a month.
             </p>
           </div>
 
@@ -529,14 +529,14 @@ const PricingPage = ({ onNavigate, user, onLogout }: PricingPageProps) => {
                         </span>
                       </div>
                     ) : newCustomer && TRIAL_DAYS > 0 && (plan.id === 'pro' || plan.id === 'premium') ? (
-                      /* Legacy trial display, unreachable while TRIAL_DAYS = 0. */
+                      /* Free trial for new customers: $0 today, the plan price after. */
                       <div className="flex flex-col items-center gap-1">
                         <span className="text-4xl font-bold text-stone-800 dark:text-stone-100">
-                          ${TRIAL_PRICE}
+                          {TRIAL_PRICE > 0 ? `$${TRIAL_PRICE}` : 'Free'}
                           <span className="ml-1 text-base font-bold text-stone-500 dark:text-stone-400">for {TRIAL_DAYS} days</span>
                         </span>
                         <span className="text-stone-500 dark:text-stone-400 text-sm">
-                          then ${plan.monthlyPrice.toFixed(2)}/mo
+                          then ${plan.monthlyPrice.toFixed(2)}/mo · card needed, $0 today
                         </span>
                         <span className="text-[#46A302] text-xs font-extrabold">
                           {TRIAL_CREDITS} credits, everything unlocked · cancel anytime

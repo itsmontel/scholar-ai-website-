@@ -26,22 +26,22 @@ export const TOOL_SEO_META = {
   analyze: {
     title: 'AI Essay Checker — Feedback in Seconds | WriteScholar',
     description:
-      'Paste your essay and get an estimated grade, a score for each part of the rubric and feedback on your sentences. Free to start, no card.',
+      'Paste your essay and get an estimated grade, a score for each part of the rubric and feedback on your sentences. Free to start. Pro free for 7 days.',
   },
   'ai-essay-editor': {
     title: 'Essay Grader: Grade My Essay Online | WriteScholar',
     description:
-      'Get an estimated grade, a 5-part rubric and line-by-line fixes on your essay in about 60 seconds, before you submit. Your first grade each month is free.',
+      'Get your estimated grade, a 5-part rubric and line-by-line fixes in about 60 seconds, before you submit. Start free, no card, or try Pro free for 7 days.',
   },
   citations: {
     title: 'Citation Finder — APA, MLA, Chicago | WriteScholar',
     description:
-      'Find peer-reviewed sources for research papers in seconds and export APA, MLA, Chicago, or Harvard citations. Part of Pro: $9.99 for your first month, then $19.99/mo.',
+      'Find peer-reviewed sources for research papers in seconds and export APA, MLA, Chicago, or Harvard citations. Part of Pro: free for 7 days, then $19.99/mo.',
   },
   'study-pack': {
     title: 'AI Study Pack — Flashcards, Quiz & Lesson | WriteScholar',
     description:
-      'Type an exam topic or paste your notes and get a lesson, flashcards, a quiz and study games. Free to try: 3 a month, no card.',
+      'Type an exam topic or paste your notes and get a lesson, flashcards, a quiz and study games. Free to try, no card. Whole packs free for 7 days.',
   },
   summarizer: {
     title: 'AI Summarizer for Papers & Readings | WriteScholar',
@@ -51,7 +51,7 @@ export const TOOL_SEO_META = {
   'quiz-generator': {
     title: 'AI Quiz Generator from a Topic or Notes | WriteScholar',
     description:
-      'Type a topic or paste your notes and get a practice quiz with the reason for each answer: multiple choice, true or false, fill in the blank. Free, no card.',
+      'Type a topic or paste your notes and get a practice quiz with the reason for each answer: multiple choice, true or false, fill in the blank. Free to try, no card.',
   },
   'create-flashcards': {
     title: 'AI Flashcard Maker from a Topic or Notes | WriteScholar',

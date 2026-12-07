@@ -17,7 +17,7 @@ import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table as DocxTable, TableRow as DocxTableRow, TableCell as DocxTableCell, ImageRun, WidthType, ExternalHyperlink, AlignmentType, ShadingType } from 'docx';
 import { saveAs } from 'file-saver';
-import { AnalyzerHighlights, setAnalyzerAnnotations, scrollToAnnotation } from '../documents/analyzerExtension';
+import { AnalyzerHighlights, setAnalyzerAnnotations, scrollToAnnotation, type AnalyzerLock } from '../documents/analyzerExtension';
 import type { AnnotatorAnnotation } from '../documents/analyzerExtension';
 import EditorToolbar, { EDITOR_SIZES, LINE_SPACINGS } from './EditorToolbar';
 import CiteSourceModal, { CITE_STYLE_KEY } from './CiteSourceModal';
@@ -65,6 +65,11 @@ interface WriteEditorProps {
   annotationPreviewRatio?: number | null;
   /** Currently-highlighted annotation id (e.g. user clicked a panel card). */
   selectedAnnotationId?: string | null;
+  /** Free report: plain-text offset where the open feedback ends. The text
+   *  after it is blurred and `onLockSlot` gets the element to render the
+   *  lock card into. null = no lock. */
+  lockFrom?: number | null;
+  onLockSlot?: (el: HTMLElement) => void;
   /** Fires when the user clicks a highlighted span in the editor. */
   onAnnotationClick?: (annotationId: string) => void;
   /** Fires when the cursor enters / leaves a highlighted span. Used by the parent to render a hover tooltip card. */
@@ -634,6 +639,8 @@ export default function WriteEditor({
   annotations,
   annotationPreviewRatio = null,
   selectedAnnotationId = null,
+  lockFrom = null,
+  onLockSlot,
   onAnnotationClick,
   onAnnotationHover,
   onEditorReady,
@@ -648,6 +655,8 @@ export default function WriteEditor({
   // sees the freshest callback without re-creating the editor.
   const onSaveRef = useRef(onSave);
   useEffect(() => { onSaveRef.current = onSave; }, [onSave]);
+  const onLockSlotRef = useRef(onLockSlot);
+  onLockSlotRef.current = onLockSlot;
 
   // Skip the very first onUpdate call (the one fired right after
   // the editor mounts and ingests `initialHtml`) so we don't
@@ -801,6 +810,7 @@ export default function WriteEditor({
         onAnnotationHover: handleMarkHover,
         previewRatio: annotationPreviewRatio ?? null,
         onUpgrade,
+        lock: lockFrom != null ? { from: lockFrom, onSlot: (el: HTMLElement) => onLockSlotRef.current?.(el) } : null,
       }),
     ],
     content: initialHtml || '',
@@ -901,9 +911,12 @@ export default function WriteEditor({
   // is the cheap dep-equality check that covers re-orders.
   useEffect(() => {
     if (!editor) return;
-    setAnalyzerAnnotations(editor, annotations ?? [], selectedAnnotationId);
+    const lock: AnalyzerLock | null = lockFrom != null
+      ? { from: lockFrom, onSlot: (el) => onLockSlotRef.current?.(el) }
+      : null;
+    setAnalyzerAnnotations(editor, annotations ?? [], selectedAnnotationId, lock);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, JSON.stringify(annotations), selectedAnnotationId]);
+  }, [editor, JSON.stringify(annotations), selectedAnnotationId, lockFrom]);
 
   // Scroll to an annotation only when the user picked it from the
   // side panel (deliberate "take me there"). When the selection

@@ -28,9 +28,13 @@ export interface EssayUnlockSummary {
    * student has not seen. Otherwise they count what the report holds.
    */
   locked?: boolean;
+  /** The grade and score are held back too. */
+  gradeLocked?: boolean;
   notes: number;
   /** Serious concerns among the locked comments. */
   concerns?: number;
+  /** "Needs work" comments among the locked comments. */
+  improve?: number;
   sections: number;
   fixes: number;
   grade?: string | null;

@@ -97,15 +97,15 @@ beforeEach(() => {
   mockState.everPaid = false;
 });
 
-test('the trial has 5 credits and leftovers roll into the first paid month', async () => {
+test('the trial has 20 credits and leftovers roll into the first paid month', async () => {
   mockState.sub = sub('trialing', 0, 7);
   let c = await credits.getCreditState('u1');
-  expect([c.total, c.remaining, c.isTrial]).toEqual([5, 5, true]);
+  expect([c.total, c.remaining, c.isTrial]).toEqual([20, 20, true]);
 
   spend(2, 1, 'pack');
   mockState.sub = sub('active', 7, 37);
   c = await credits.getCreditState('u1');
-  expect([c.rollover, c.allowance, c.total]).toEqual([3, 99, 102]);
+  expect([c.rollover, c.allowance, c.total]).toEqual([18, 99, 117]);
 });
 
 test('unused credits roll over and stop at 499', async () => {

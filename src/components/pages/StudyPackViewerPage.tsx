@@ -10,7 +10,7 @@ import RandomMascotLoader from '../common/RandomMascotLoader';
 import { exportStudyPackSegment } from '../../utils/studyPackExport';
 import { trackEvent } from '../../utils/analytics';
 import { openUpgradePaywall } from '../../utils/paywall';
-import { FREE_PACK_FLASHCARDS, UPGRADE_CTA_FOOTNOTE, FREE_PACKS_FULL } from '../../config/pricing';
+import { LockIcon, TrialLockCard, UnlockButton, UnlockFinePrint } from '../common/FreePreviewDivider';
 import FreeGradeGate, { type GateUser } from '../common/FreeGradeGate';
 import { BTN_GREEN } from '../landing/webStyle';
 import { markStepDone, packKey, stepsDone, type PackStep } from '../../utils/packProgress';
@@ -57,6 +57,31 @@ function normalizeViewerPack(raw: { data: any; title?: string } | null): { data:
     data.created_at = d.created_at || d.createdAt;
   }
   return { data, title: raw.title || 'Study Pack' };
+}
+
+/** What the server held back from a free pack (backend/src/services/packRedaction.js). */
+interface PackPreview {
+  lesson?: { open: number; total: number };
+  flashcards?: { open: number; total: number };
+  quiz?: { open: number; total: number };
+  locked: string[];
+}
+
+function readPackPreview(value: unknown): PackPreview | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (v.model !== 'quarter') return null;
+  const count = (x: unknown) => {
+    if (!x || typeof x !== 'object') return undefined;
+    const c = x as { open?: unknown; total?: unknown };
+    return typeof c.open === 'number' && typeof c.total === 'number' ? { open: c.open, total: c.total } : undefined;
+  };
+  return {
+    lesson: count(v.lesson),
+    flashcards: count(v.flashcards),
+    quiz: count(v.quiz),
+    locked: Array.isArray(v.locked) ? v.locked.filter((k): k is string => typeof k === 'string') : [],
+  };
 }
 
 interface StudyPackViewerPageProps {
@@ -283,11 +308,30 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
 
   const plan = (user?.plan || 'free').toLowerCase();
   const isPaidUser = plan === 'pro' || plan === 'premium';
-  const hasFullAccess = isPaidUser || FREE_PACKS_FULL;
-  // Free preview: notes, the full lesson and the full quiz, plus the first
-  // FREE_PACK_FLASHCARDS cards. The rest of the deck, the crossword, the
-  // games and export are Pro.
-  const isLocked = (key: TabKey) => !hasFullAccess && (TABS.find((t) => t.key === key)?.proOnly ?? false);
+  // Free packs arrive cut by the server (packRedaction.js): the first quarter
+  // of the lesson, flashcards and quiz, with the crossword and games locked.
+  // `preview` says what was held back; a pack without it is whole.
+  const packPreview = readPackPreview(pack?.data?.preview);
+  const hasFullAccess = !packPreview;
+  const isLocked = (key: TabKey) => !!packPreview && packPreview.locked.includes(key);
+  const lockedCount = (part: 'lesson' | 'flashcards' | 'quiz') => {
+    const c = packPreview?.[part];
+    return c ? Math.max(0, c.total - c.open) : 0;
+  };
+  const unlockPack = (source: string) => {
+    trackEvent('upgrade_clicked', { source });
+    openUpgradePaywall(source);
+  };
+  const lockedWholeLine = () => {
+    const parts = [
+      lockedCount('flashcards') > 0 ? `${packPreview?.flashcards?.total} flashcards` : '',
+      lockedCount('quiz') > 0 ? `${packPreview?.quiz?.total} quiz questions` : '',
+      packPreview?.locked.includes('crossword') ? 'the crossword' : '',
+      packPreview?.locked.some((k) => k !== 'crossword') ? 'the study games' : '',
+    ].filter(Boolean);
+    if (!parts.length) return 'The whole pack opens with the free trial.';
+    return `The free trial opens all of it: ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.`;
+  };
 
   // Funnel: free user opened a Pro-locked tab (quiz / games) — the moment
   // they see the lock screen instead of content.
@@ -548,7 +592,7 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
         >
           <Icon3D name={tab.icon} size={26} />
           <span className="truncate flex-1">{tab.label}</span>
-          {locked && has && <span className="text-[9px] px-1.5 py-0.5 rounded-lg bg-[#FF9600] text-white font-extrabold uppercase border-b border-[#D97F00]">Pro</span>}
+          {locked && has && <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#FFC800] text-[#5B2391]" aria-label="Locked"><LockIcon size={12} /></span>}
         </button>
       );
     }
@@ -568,7 +612,7 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
       >
         <Icon3D name={tab.icon} size={24} />
         <span>{tab.label}</span>
-        {locked && has && <span className="text-[9px] px-1.5 py-0.5 rounded-lg bg-[#FF9600] text-white font-extrabold uppercase border-b border-[#D97F00]">Pro</span>}
+        {locked && has && <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-[#FFC800] text-[#5B2391]" aria-label="Locked"><LockIcon size={12} /></span>}
       </button>
     );
   };
@@ -588,18 +632,28 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
         </div>
       )}
       {activeTab === 'lesson' && hasData('lesson') && !isLocked('lesson') && (
-        <LessonViewer
-          slides={pack.data.lesson?.slides ?? []}
-          title={pack.data.lesson?.title || packTitle}
-          initialSlideIndex={returnState?.slideIndex}
-          hasQuiz={hasData('quiz')}
-          onTryQuiz={() => setActiveTab('quiz')}
-        />
+        <div>
+          <LessonViewer
+            slides={pack.data.lesson?.slides ?? []}
+            title={pack.data.lesson?.title || packTitle}
+            initialSlideIndex={returnState?.slideIndex}
+            hasQuiz={hasData('quiz')}
+            onTryQuiz={() => setActiveTab('quiz')}
+          />
+          {lockedCount('lesson') > 0 && (
+            <TrialLockCard
+              className="my-6"
+              ariaLabel="The rest of the lesson is locked"
+              title={`${lockedCount('lesson')} more ${lockedCount('lesson') === 1 ? 'slide' : 'slides'} in this lesson`}
+              body={`You have read ${packPreview?.lesson?.open} of ${packPreview?.lesson?.total}. ${lockedWholeLine()}`}
+              onUnlock={() => unlockPack('study_pack_lesson_lock')}
+            />
+          )}
+        </div>
       )}
       {activeTab === 'flashcards' && hasData('flashcards') && !isLocked('flashcards') && (() => {
-        const previewCount = hasFullAccess ? flashcardCards.length : Math.min(flashcardCards.length, FREE_PACK_FLASHCARDS);
-        const lockedCount = Math.max(0, flashcardCards.length - previewCount);
-        const visibleCards = flashcardCards.slice(0, previewCount);
+        const visibleCards = flashcardCards;
+        const lockedCards = lockedCount('flashcards');
         return (
         <div>
           <PackFlashcards
@@ -607,29 +661,22 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
             cards={visibleCards}
             onOpenTools={hasFullAccess ? () => handleOpenFull('flashcards') : undefined}
           />
-          {lockedCount > 0 && (
-            <div className="mt-4 max-w-xl mx-auto rounded-2xl border-2 border-[#FF9600]/40 bg-gradient-to-br from-[#FFF4E0] to-white dark:from-[#FF9600]/12 dark:to-stone-900 p-4 sm:p-5 text-center">
-              <p className="text-[14px] font-extrabold text-[#D97F00] dark:text-[#FFB84D]">
-                +{lockedCount} more flashcard{lockedCount === 1 ? '' : 's'} in this deck
-              </p>
-              <p className="mt-1 text-[12px] font-bold text-stone-600 dark:text-stone-300 leading-snug">
-                Free includes the first {FREE_PACK_FLASHCARDS}. Unlock the full deck, the crossword and the study games with Pro.
-              </p>
-                  <button
-                    type="button"
-                    onClick={() => { trackEvent('upgrade_clicked', { source: 'study_pack_flashcard_banner' }); openUpgradePaywall('study_pack_flashcard_banner'); }}
-                    className="mt-3 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#FF9600] hover:bg-[#D97F00] text-white text-[12px] font-extrabold uppercase tracking-wide border-2 border-b-[3px] border-[#D97F00] active:border-b-2 active:translate-y-0.5 transition-all"
-                  >
-                    Unlock all {flashcardCards.length} cards
-                  </button>
-            </div>
+          {lockedCards > 0 && (
+            <TrialLockCard
+              className="my-6"
+              ariaLabel="The rest of the deck is locked"
+              title={`${lockedCards} more ${lockedCards === 1 ? 'flashcard' : 'flashcards'} in this deck`}
+              body={`You have ${visibleCards.length} of ${packPreview?.flashcards?.total}. ${lockedWholeLine()}`}
+              onUnlock={() => unlockPack('study_pack_flashcard_lock')}
+            />
           )}
         </div>
         );
       })()}
       {activeTab === 'quiz' && hasData('quiz') && !isLocked('quiz') && (() => {
-        // The quiz is free in full: testing yourself is what proves the pack works.
+        // Free packs carry only the open questions (packRedaction.js).
         const allQuestions = Array.isArray(pack.data.quiz?.questions) ? pack.data.quiz.questions : [];
+        const lockedQuestions = lockedCount('quiz');
         return (
         <div className="p-4">
           <QuizViewer
@@ -638,22 +685,14 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
             onEnlarge={(state) => handleOpenFull('quiz', state)}
             initialQuestionIndex={returnState?.questionIndex}
           />
-          {!hasFullAccess && (
-            <div className="mt-4 max-w-xl mx-auto rounded-2xl border-2 border-[#A560E8]/30 bg-[#F3EAFF] dark:bg-[#A560E8]/12 p-4 sm:p-5 text-center">
-              <p className="text-[14px] font-extrabold text-[#7733B5] dark:text-[#C9A0F0]">
-                Lock it in with games
-              </p>
-              <p className="mt-1 text-[12px] font-bold text-stone-600 dark:text-stone-300 leading-snug">
-                Crater Blast, Word Tower and Word Blitz drill these same questions until they stick. Pro.
-              </p>
-              <button
-                type="button"
-                onClick={() => { trackEvent('upgrade_clicked', { source: 'study_pack_quiz_banner' }); openUpgradePaywall('study_pack_quiz_banner'); }}
-                className="mt-3 inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#A560E8] hover:bg-[#8A48C7] text-white text-[12px] font-extrabold uppercase tracking-wide border-2 border-b-[3px] border-[#7733B5] active:border-b-2 active:translate-y-0.5 transition-all"
-              >
-                Unlock the games
-              </button>
-            </div>
+          {lockedQuestions > 0 && (
+            <TrialLockCard
+              className="my-6"
+              ariaLabel="The rest of the quiz is locked"
+              title={`${lockedQuestions} more ${lockedQuestions === 1 ? 'question' : 'questions'} in this quiz`}
+              body={`You have ${allQuestions.length} of ${packPreview?.quiz?.total}. ${lockedWholeLine()}`}
+              onUnlock={() => unlockPack('study_pack_quiz_lock')}
+            />
           )}
         </div>
         );
@@ -746,19 +785,14 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
         <div className="p-8 sm:p-12 flex flex-col items-center justify-center min-h-[400px] text-center">
           {isLocked(activeTab) ? (
             <>
-              <div className="w-16 h-16 rounded-2xl bg-[#FF9600] border-2 border-b-4 border-[#D97F00] flex items-center justify-center text-4xl mb-4">
-                <Icon3D name={TABS.find(t => t.key === activeTab)?.icon ?? 'study-pack'} size={46} />
-              </div>
-              <h3 className="text-lg font-extrabold text-stone-800 dark:text-stone-100 mb-2">{TABS.find(t => t.key === activeTab)?.label} is a Pro feature</h3>
-              <p className="text-stone-500 dark:text-stone-400 text-sm mb-6 font-medium">
-                Upgrade to unlock Crossword, Crater Blast, Word Tower, and Word Blitz.
-              </p>
-              <button
-                onClick={() => { trackEvent('upgrade_clicked', { source: 'study_pack_locked_tab', tab: activeTab }); openUpgradePaywall('study_pack_locked_tab'); }}
-                className="px-8 py-3 bg-[#FF9600] text-white font-bold uppercase tracking-wide rounded-xl border-2 border-b-4 border-[#D97F00] active:border-b-2 active:translate-y-0.5 transition-all"
-              >
-                Upgrade to Pro
-              </button>
+              <TrialLockCard
+                ariaLabel={`${TABS.find(t => t.key === activeTab)?.label} is locked`}
+                title={`${TABS.find(t => t.key === activeTab)?.label} is ready and locked`}
+                body={activeTab === 'crossword'
+                  ? `${pack.data.crossword?.wordCount || 'The'} key terms from your notes, as a crossword. ${lockedWholeLine()}`
+                  : `${pack.data[activeTab]?.questionCount || 'A round of'} questions from your notes, as a game. ${lockedWholeLine()}`}
+                onUnlock={() => unlockPack(`study_pack_locked_${activeTab}`)}
+              />
               {/* "See how it works" preview video — shown under the
                   Upgrade CTA so a free user can see exactly what each
                   locked game looks like before paying. */}
@@ -845,37 +879,31 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
             Saved to your account. It is on your dashboard whenever you come back.
           </p>
         )}
-        {!hasFullAccess && (
-          <div className="mb-5 rounded-2xl border-2 border-b-4 border-[#A560E8]/40 bg-[#F3EAFF] dark:bg-[#A560E8]/12 px-4 py-3.5 sm:px-5 sm:py-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-              <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#8A48C7] dark:text-[#C9A0F0]">
-                  Free preview
-                </p>
-                <p className="mt-0.5 text-[13px] sm:text-[14px] font-extrabold text-stone-800 dark:text-stone-100 leading-snug">
-                  The lesson and the full quiz are yours. Start there.
-                </p>
-                <p className="mt-1 text-[12px] font-bold text-stone-600 dark:text-stone-400 leading-snug">
-                  {flashcardCards.length > FREE_PACK_FLASHCARDS
-                    ? `Pro opens all ${flashcardCards.length} flashcards, the crossword, 3 study games and export.`
-                    : 'Pro opens the crossword, 3 study games and export.'}
-                </p>
-              </div>
-              <div className="flex flex-col items-stretch sm:items-end gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    trackEvent('upgrade_clicked', { source: 'study_pack_preview_banner' });
-                    openUpgradePaywall('study_pack_preview_banner');
-                  }}
-                  className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#A560E8] hover:bg-[#8A48C7] text-white text-[12px] font-extrabold uppercase tracking-wide border-2 border-b-[3px] border-[#7733B5] active:border-b-2 active:translate-y-0.5 transition-all"
-                >
-                  Unlock the full pack
-                </button>
-                <span className="text-center sm:text-right text-[10px] font-bold text-stone-400 dark:text-stone-500">{UPGRADE_CTA_FOOTNOTE}</span>
-              </div>
+        {packPreview && (
+          <section
+            aria-label="Free preview"
+            className="mb-5 flex flex-col gap-4 rounded-3xl border-b-[6px] border-[#5B2391] bg-gradient-to-br from-[#A560E8] to-[#7733B5] px-5 py-5 text-white sm:px-7 lg:flex-row lg:items-center lg:gap-7"
+            style={{ fontFamily: '"Nunito", system-ui, sans-serif' }}
+          >
+            <span aria-hidden className="hidden h-[72px] w-[72px] shrink-0 items-center justify-center rounded-3xl border-b-[5px] border-[#D4A300] bg-[#FFC800] text-[#5B2391] sm:flex">
+              <LockIcon size={32} stroke={2.5} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="m-0 text-[23px] font-black leading-tight sm:text-[26px]">Your pack is ready. You can use the first quarter.</h2>
+              <p className="m-0 mt-1.5 text-[15.5px] font-bold leading-snug text-white/90">
+                {[
+                  packPreview.lesson ? `${packPreview.lesson.open} of ${packPreview.lesson.total} lesson slides` : '',
+                  packPreview.flashcards ? `${packPreview.flashcards.open} of ${packPreview.flashcards.total} flashcards` : '',
+                  packPreview.quiz ? `${packPreview.quiz.open} of ${packPreview.quiz.total} quiz questions` : '',
+                ].filter(Boolean).join(' · ')}
+                {packPreview.locked.length > 0 ? '. The crossword and the games are locked.' : '.'}
+              </p>
             </div>
-          </div>
+            <div className="shrink-0 lg:w-[300px]">
+              <UnlockButton onClick={() => unlockPack('study_pack_preview_banner')} label="Open the whole pack" className="w-full" />
+              <UnlockFinePrint className="mt-2 text-center text-white/85" />
+            </div>
+          </section>
         )}
 
         {atHome ? (
@@ -929,7 +957,10 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
                 const firstQOptions = Array.isArray(firstQ?.options) ? firstQ.options.filter((o: unknown) => typeof o === 'string').slice(0, 2) as string[] : [];
                 const slides = Array.isArray(pack.data.lesson?.slides) ? pack.data.lesson.slides : [];
                 const quizCount = Array.isArray(pack.data.quiz?.questions) ? pack.data.quiz.questions.length : 0;
-                const wordCount = Array.isArray(pack.data.crossword?.placedWords) ? pack.data.crossword.placedWords.length : 0;
+                const wordCount = Array.isArray(pack.data.crossword?.placedWords) ? pack.data.crossword.placedWords.length : Number(pack.data.crossword?.wordCount) || 0;
+                // Free pack: the crossword and games are locked; the other steps open their first quarter.
+                const stepLocked = st.tabs.every((tab) => isLocked(tab));
+                const part = st.key === 'lesson' || st.key === 'flashcards' || st.key === 'quiz' ? packPreview?.[st.key] : undefined;
                 const tile = 'flex min-h-[104px] rounded-2xl bg-[#F7F1FF] p-3.5 dark:bg-stone-800';
                 return (
                   <button
@@ -941,7 +972,9 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
                     <span className="flex items-center gap-2.5">
                       <StepDot n={i + 1} active={upNext} done={done} />
                       <span className="text-[20px] font-black text-stone-900 dark:text-stone-50">{st.label}</span>
-                      {done ? (
+                      {stepLocked ? (
+                        <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#FFC800] px-2.5 py-[3px] text-[12.5px] font-black text-[#5B2391]"><LockIcon size={12} /> Locked</span>
+                      ) : done ? (
                         <span className="ml-auto rounded-full bg-[#E6F9D2] px-2.5 py-[3px] text-[12.5px] font-black text-[#14532D]">Done</span>
                       ) : upNext ? (
                         <span className="ml-auto rounded-full bg-[#A560E8] px-2.5 py-[3px] text-[12.5px] font-black text-white">Up next</span>
@@ -1003,11 +1036,19 @@ const StudyPackViewerPage = ({ onNavigate, user, onLogout, initialData, onAuth }
                     )}
 
                     <span className="text-[14px] font-extrabold text-stone-600 dark:text-stone-400">
+                      {part && part.total > part.open ? (
+                        <>{part.open} of {part.total} free · <span className="text-[#7733B5] dark:text-[#C9A0F0]">the rest with the free trial</span></>
+                      ) : stepLocked ? (
+                        <span className="text-[#7733B5] dark:text-[#C9A0F0]">
+                          {st.key === 'crossword' ? `${wordCount} key terms, ready with the free trial` : `${st.tabs.length} games, ready with the free trial`}
+                        </span>
+                      ) : (<>
                       {st.key === 'lesson' && `${slides.length} short ${slides.length === 1 ? 'slide' : 'slides'} to read first`}
                       {st.key === 'flashcards' && `${flashcardCards.length} ${flashcardCards.length === 1 ? 'card' : 'cards'} to flip and recall`}
                       {st.key === 'quiz' && `${quizCount} ${quizCount === 1 ? 'question' : 'questions'}, with the reason for each answer`}
                       {st.key === 'crossword' && `${wordCount} key ${wordCount === 1 ? 'term' : 'terms'} to fill in`}
                       {st.key === 'games' && (st.tabs.length === 1 ? 'A quick game on the same terms' : `${st.tabs.length} quick games on the same terms`)}
+                      </>)}
                     </span>
                   </button>
                 );

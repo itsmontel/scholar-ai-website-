@@ -27,11 +27,11 @@ const PRO_PRICING_CELL = '4 free credits/mo · $19.99/mo Pro (99 credits, first 
 
 /** Short free-plan explainer for alternative-page FAQs. */
 const FREE_PLAN_PROG_SHORT =
-  'A free account gets 4 credits a month for study packs and essay grades, an essay grade shows your grade, your score and a sample of the comments, and the standalone utilities are free too. Pro is $19.99/mo ($9.99 for your first month) for 99 credits, every comment and section score on every essay, the rewrites and one-click fixes, and citation searches. Unused credits roll over, up to 499.';
+  'A free account gets 4 credits a month for study packs and essay grades, an essay grade marks the first quarter of your essay, and the standalone utilities are free too. Pro is free for 7 days, then $19.99/mo for 99 credits, your grade, every comment and section score on every essay, the rewrites and one-click fixes, and citation searches. Unused credits roll over, up to 499.';
 
 /** Signup step copy — the free first grade, then Pro. */
 const FREE_SIGNUP_STEP =
-  'Sign up free and paste your essay to see your grade. Your grade and score are free, no card. Pro is $19.99/mo ($9.99 for your first month) for every comment and the rewrites. Cancel anytime.';
+  'Sign up free and paste your essay. The first quarter is marked free, no card; your grade and every comment come with a 7-day free trial of Pro. Cancel anytime.';
 
 const freeSubjectFaqAnswer = (niceName: string) =>
   `You can try it free. ${FREE_PLAN_PROG_SHORT} Built for ${niceName} students who want to see results before subscribing.`;
@@ -436,8 +436,8 @@ const quizletAlt: ProgrammaticPageConfig = {
   faqs: [
     { question: 'Is WriteScholar really free?', answer: FREE_PLAN_FAQ_ANSWER },
     { question: 'Can I import my Quizlet decks?', answer: 'Yes, paste your exported flashcards in CSV format (term,definition) or as a list of pairs. Pro plan handles bulk imports and saves decks across devices.' },
-    { question: 'Does WriteScholar have spaced repetition?', answer: 'Yes, on Pro. Every Pro study pack (1 credit) comes with the full deck and spaced repetition; free packs open the lesson, the full quiz and the first 5 cards.' },
-    { question: 'How does pricing compare?', answer: 'Quizlet+ is $35.99/year ($3/mo) for flashcards only. WriteScholar Pro is $19.99/mo for 99 credits (three study packs or essay grades a month are free), for flashcards + essay checker + quiz gen + study packs + summarizer + citations. Better value if you need writing tools, not just cards.' },
+    { question: 'Does WriteScholar have spaced repetition?', answer: 'Yes, on Pro. Every Pro study pack (1 credit) comes with the full deck and spaced repetition; free packs open the first quarter of the lesson, the cards and the quiz.' },
+    { question: 'How does pricing compare?', answer: 'Quizlet+ is $35.99/year ($3/mo) for flashcards only. WriteScholar Pro is $19.99/mo for 99 credits (with a free 7-day trial, and a preview of every pack free), for flashcards + essay checker + quiz gen + study packs + summarizer + citations. Better value if you need writing tools, not just cards.' },
     { question: 'Can I share decks with friends?', answer: 'On Pro, yes — share via link. Recipient can study; on Pro+ they can clone the deck into their own library.' },
     { question: 'Does it work for medical school flashcards?', answer: 'Yes. Med students use WriteScholar for anatomy, pharm, and pathology study packs. Image-card support is on Pro (drag-and-drop images for visual cues like anatomy diagrams).' },
     { question: 'Is my data private?', answer: 'Yes. Your content is encrypted, never sold, and you can delete it anytime. Pro saves sync to your account; preview runs process your paste without long-term storage unless you save on Pro.' },
@@ -570,7 +570,7 @@ const courseHeroAlt: ProgrammaticPageConfig = {
   ],
   faqs: [
     { question: 'Can WriteScholar give me access to past exams?', answer: 'No, and that\'s a feature, not a bug. Past exam access from Course Hero often violates academic integrity policies. WriteScholar focuses on legitimate study tools built from your own notes.' },
-    { question: 'How much does WriteScholar cost compared to Course Hero?', answer: 'WriteScholar Pro is $19.99/mo for 99 credits, and three study packs or essay grades a month are free. Course Hero is $39.99/mo (or $9.95/mo annual). Half the monthly price, and you study from your own notes.' },
+    { question: 'How much does WriteScholar cost compared to Course Hero?', answer: 'WriteScholar Pro is $19.99/mo for 99 credits, free for the first 7 days, and every study pack can be previewed free. Course Hero is $39.99/mo (or $9.95/mo annual). Half the monthly price, and you study from your own notes.' },
     { question: 'Will my professor consider WriteScholar academic dishonesty?', answer: 'Generating flashcards from your own lecture notes is unambiguously fine, same as making them by hand. AI essay grading is also fine when used as feedback (you don\'t submit AI-generated text). When in doubt, ask your professor what tools are allowed.' },
     { question: 'Can I upload PDFs of textbooks?', answer: 'Yes, paste textbook content (your own copies) and the AI generates study tools. Note: copying entire copyrighted textbooks for distribution is illegal; using them privately for study is generally fine.' },
     { question: 'Does it work for med school study packs?', answer: 'Yes. WriteScholar\'s study pack feature is popular with med students for converting lecture transcripts into flashcards + quizzes + summaries in 60 seconds.' },
@@ -1177,7 +1177,7 @@ const bestPages: ProgrammaticPageConfig[] = [
     faqs: [
       { question: 'Are AI essay graders accurate?', answer: 'For surface-level feedback (grammar, structure, basic argument quality), they\'re 80-90% accurate. For nuanced argument quality and originality, less so. Use as a complement to human feedback, not a replacement.' },
       { question: 'Will my professor know I used an AI grader?', answer: 'No, running your own essay through an AI grader for feedback is no different from running it through Grammarly. The output is feedback to YOU, not text you submit.' },
-      { question: 'What\'s the catch with the free grades?', answer: 'You get 4 free credits a month and a grade costs 2. A free grade shows the estimated grade, the score out of 100, your strongest and weakest rubric section and a sample of the comments, and marks where the other comments are. What the free plan leaves out is the rest of the comments, the other section scores, your top fixes, the rewrite behind each comment and the one-click fixes; those are Pro, $19.99/mo ($9.99 for your first month) for 99 credits, and unused credits roll over.' },
+      { question: 'What\'s the catch with the free grades?', answer: 'You get 4 free credits a month and a grade costs 2. A free grade marks the first quarter of your essay line by line and shows your strongest and weakest rubric section. What the free plan leaves out is your grade and score, the rest of the comments, the other section scores, your top fixes and the one-click fixes; those are Pro, free for 7 days and then $19.99/mo for 99 credits, and unused credits roll over.' },
       { question: 'Can AI graders grade as well as professors?', answer: 'Not yet. Top AI graders (WriteScholar, top-tier ChatGPT prompts) match professors ~75% of the time on overall grade, less on nuanced feedback. They\'re a useful first pass; not a replacement.' },
       { question: 'Which is best for med school applications?', answer: 'For high-stakes essays, get human feedback (admissions counsellor, mentor, English teacher). AI graders are useful for early drafts and grammar passes.' },
       { question: 'Is WriteScholar genuinely better, or are you biased?', answer: 'I built it, so yes I\'m biased. The honest pitch: grade three of your own essays free first, then Pro is $19.99/mo at the launch price — cheaper than Grammarly Premium, with 5-category rubric scoring most tools skip. For workplace writing, Grammarly is better. For creative work, neither.' },
@@ -1759,7 +1759,7 @@ const landingPages: ProgrammaticPageConfig[] = [
     slug: 'college-essay-grader',
     type: 'landing',
     metaTitle: 'College Essay Grader for Personal Statements | WriteScholar',
-    metaDescription: 'Grade your college essay or personal statement before you apply. Line-by-line notes on generic sentences, thin reflection and structure. Your first grade each month is free.',
+    metaDescription: 'Grade your college essay or personal statement before you apply. Line-by-line notes on generic sentences, thin reflection and structure. Free to start, no card.',
     h1: 'College essay grader for personal statements',
     subtitle: 'Find the generic sentences, the thin reflection and the paragraph that loses the reader before an admissions officer does.',
     eyebrow: 'College essay grader',
@@ -1842,7 +1842,7 @@ const landingPages: ProgrammaticPageConfig[] = [
       { question: 'Does it work for the Common App personal statement?', answer: 'Yes. Paste your Common App essay (up to 650 words) and add the prompt you chose. It also works for Coalition essays, UC personal insight questions, UCAS personal statements and supplemental essays.' },
       { question: 'Will colleges know I used a college essay grader?', answer: 'Getting feedback on your own writing is what counsellors, teachers and parents have always done. WriteScholar gives you notes; you rewrite in your own words, so the essay stays yours. It does not write the essay for you.' },
       { question: 'Can it check if my essay answers the prompt?', answer: 'Yes. Paste the prompt into the rubric box with your essay and you get a check of how well the essay addresses it, alongside the normal grade and line notes.' },
-      { question: 'How much does it cost?', answer: 'Two essay grades a month are free, with your estimated grade, your score and a sample of the comments. Pro is $19.99/mo for 99 credits, every comment and the rewrites. Cancel anytime.' },
+      { question: 'How much does it cost?', answer: 'Two essay grades a month are free, with the first quarter of each essay marked line by line. Your grade and every comment come with Pro: free for 7 days, then $19.99/mo for 99 credits. Cancel anytime.' },
       { question: 'Can it grade supplemental essays and short answers?', answer: 'Yes. "Why this college" essays, activity descriptions and short answers of 150 to 350 words all work, though very short answers get fewer line notes because there is less to comment on.' },
       { question: 'Is my personal statement kept private?', answer: 'Yes. Your essays stay private to your account and are never used to train AI.' },
       { question: 'What about grad school statements of purpose?', answer: 'Those work too. A statement of purpose is closer to coursework than a personal statement, so the grade and rubric are especially useful for checking that your research interests and fit are argued clearly.' },

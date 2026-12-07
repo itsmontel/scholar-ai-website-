@@ -956,10 +956,10 @@ const createStripeCustomer = async (email, name) => {
 // Create checkout session
 // options.trialPeriodDays: e.g. 7 — free trial before billing.
 // Optional promoCode in the request applies that Stripe promotion code at checkout.
-/** One-off fee charged when a trial starts ($1). 0 = free trial. */
+/** One-off fee charged when a trial starts. 0 = free trial (current, since 2026-12-07). */
 const TRIAL_FEE_CENTS = Number.isFinite(Number(process.env.TRIAL_FEE_CENTS)) && process.env.TRIAL_FEE_CENTS !== ''
   ? Math.max(0, Math.round(Number(process.env.TRIAL_FEE_CENTS)))
-  : 100;
+  : 0;
 const TRIAL_FEE_CURRENCY = (process.env.TRIAL_FEE_CURRENCY || 'usd').toLowerCase();
 
 /** One-off Checkout for a credit top-up. The credits are added when Stripe confirms payment. */
@@ -1084,10 +1084,10 @@ const createCheckoutSession = async (
       },
     };
 
-    // Stripe labels any trialing plan "7 days free" and that label can't be
-    // changed, which reads as a contradiction next to the $1 fee. Spell out
-    // what is charged when, right above the Pay button.
-    if (trialPeriodDays > 0 && TRIAL_FEE_CENTS > 0) {
+    // Spell out what is charged when, right above the button: nothing
+    // today (or the trial fee), then the plan price on a named date, with
+    // the reminder email and how to avoid the charge.
+    if (trialPeriodDays > 0) {
       const fee = `$${(TRIAL_FEE_CENTS / 100).toFixed(2).replace(/\.00$/, '')}`;
       const firstBill = new Date(Date.now() + trialPeriodDays * 86400000)
         .toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
@@ -1102,7 +1102,9 @@ const createCheckoutSession = async (
       }
       sessionConfig.custom_text = {
         submit: {
-          message: `You pay ${fee} today for ${trialPeriodDays} days of Pro. Your plan then renews${renewal} on ${firstBill}. Cancel any time before then and you won't be charged again.`,
+          message: TRIAL_FEE_CENTS > 0
+            ? `You pay ${fee} today for ${trialPeriodDays} days of Pro. Your plan then renews${renewal} on ${firstBill}. Cancel any time before then and you won't be charged again.`
+            : `Nothing is charged today. Your ${trialPeriodDays}-day free trial ends on ${firstBill}, and your plan then starts${renewal}. We email you the day before. Cancel any time before then and you won't be charged.`,
         },
       };
     }
@@ -1604,6 +1606,8 @@ const notifyTrialsEndingSoon = async () => {
           firstName,
           planName: planLabel,
           billingLabel: 'plan',
+          // The trial carries no discount code, so the first charge is the plan's full price.
+          firstChargeAmount: row.plan === 'premium' ? '$39.99 a month' : '$19.99 a month',
           firstChargeAt: row.current_period_end,
         });
 

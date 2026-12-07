@@ -1260,3 +1260,15 @@ html.dark .landing-hero-grid-animate {
   .ws-rise, .ws-pop, .ws-fade, .ws-tick, .ws-shimmer, .ws-bob { animation: none; }
   .ws-box-glow::after { display: none; }
 }
+
+/* Free report: the essay after the open quarter, behind the lock card
+   (analyzerExtension lock). The text is the student's own; only the
+   feedback on it is locked, so it is softened, not removed. */
+.ws-locked-text {
+  color: transparent !important;
+  text-shadow: 0 0 7px rgba(68, 64, 60, 0.6);
+  user-select: none;
+  pointer-events: none;
+}
+.dark .ws-locked-text { text-shadow: 0 0 7px rgba(231, 229, 228, 0.55); }
+.ws-lock-slot { margin: 2rem 0; }

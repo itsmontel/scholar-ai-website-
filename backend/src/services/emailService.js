@@ -622,9 +622,10 @@ class EmailService {
       // Friendly subject — leads with value, not the charge. The
       // billing detail is in the footer block so it's visible without
       // dominating the message.
+      // Says plainly that the free trial ends and billing starts.
       const subjectLine = firstName
-        ? `One day left, ${firstName} — let's keep your streak going`
-        : `One day left — let's keep your streak going`;
+        ? `${firstName}, your WriteScholar free trial ends tomorrow`
+        : 'Your WriteScholar free trial ends tomorrow';
 
       const dashboardUrl = `${frontendUrl}/dashboard`;
 
@@ -1122,42 +1123,24 @@ class EmailService {
           free: true,
         },
       };
-      // Essay grade with real numbers: lead with their score and the count
-      // of comments the free report is holding back.
+      // Essay grade: the free report shows the first quarter and locks the
+      // grade, so the email never states the grade or score. It names how
+      // many comments are waiting and offers the free trial.
       const report = opts.report;
       const hiddenTotal = report?.hidden?.total || 0;
       if (feature === 'analysis' && report && hiddenTotal > 0) {
         const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-        const scoreText = report.score != null
-          ? `${report.score}/100${report.grade ? ` (${report.grade})` : ''}`
-          : report.grade || '';
         const parts = [];
         if (report.hidden.concern > 0) parts.push(plural(report.hidden.concern, 'serious concern', 'serious concerns'));
         if (report.hidden.improve > 0) parts.push(`${report.hidden.improve} that need work`);
         if (report.hidden.strong > 0) parts.push(plural(report.hidden.strong, 'strong point', 'strong points'));
-        const breakdown = parts.length ? `: ${parts.join(', ')}` : '';
+        const breakdown = parts.length ? ` (${parts.join(', ')})` : '';
         hooks.analysis = {
-          subject: scoreText
-            ? `Your essay scored ${scoreText}. ${plural(hiddenTotal, 'comment is', 'comments are')} still locked`
-            : `${plural(hiddenTotal, 'comment', 'comments')} on your essay ${hiddenTotal === 1 ? 'is' : 'are'} still locked`,
-          headline: scoreText ? `Your essay scored ${scoreText}${greetingName}` : `Your report is waiting${greetingName}`,
-          body: `Your free report opened a few comments on your essay. There ${hiddenTotal === 1 ? 'is' : 'are'} ${plural(hiddenTotal, 'more comment', 'more comments')} you have not seen${breakdown}. Unlock them, with the rewrite for each one, while you can still fix the essay before you submit.`,
-          preheader: `${plural(hiddenTotal, 'comment', 'comments')} on your essay ${hiddenTotal === 1 ? 'is' : 'are'} still locked.`,
-        };
-      }
-      // The first free report is complete: nothing is locked, so point them
-      // back to it instead of telling them to unlock it.
-      if (feature === 'analysis' && report && report.full) {
-        const scoreText = report.score != null
-          ? `${report.score}/100${report.grade ? ` (${report.grade})` : ''}`
-          : report.grade || '';
-        hooks.analysis = {
-          subject: scoreText ? `Your essay scored ${scoreText}. Here is what to fix first` : 'Your essay report is ready',
-          headline: scoreText ? `Your essay scored ${scoreText}${greetingName}` : `Your report is ready${greetingName}`,
-          body: 'Your full report is saved on your dashboard: every rubric score and a comment on each sentence that needs work. Fix the top two and grade it again to see the score move.',
-          preheader: 'Your full report is saved. Fix the top two things and grade it again.',
-          cta: 'Open my report',
-          free: true,
+          subject: `Your essay grade is ready, with ${plural(hiddenTotal, 'more comment', 'more comments')} waiting`,
+          headline: `Your essay grade is ready${greetingName}`,
+          body: `We marked your whole essay. Your free report shows the first quarter. Your grade, your score and the other ${plural(hiddenTotal, 'comment', 'comments')}${breakdown} are in the rest. Start your 7-day free trial to see all of it: nothing to pay today, and you can cancel before it ends.`,
+          preheader: `${plural(hiddenTotal, 'comment', 'comments')} and your grade are waiting in the rest of your essay.`,
+          cta: 'See my grade',
         };
       }
       const hook = hooks[feature] || hooks.analysis;
@@ -1167,7 +1150,7 @@ class EmailService {
 
       const valueRows = [
         { emoji: '📝', title: 'Every fix, applied',     desc: 'Full line-by-line annotations + one-click apply into your draft.', color: EMAIL_COLORS.purple, soft: EMAIL_COLORS.purpleSoft, dark: EMAIL_COLORS.purpleDark },
-        { emoji: '🃏', title: '99 credits a month',      desc: 'Study packs and essay grades all term, instead of 3 a month.',     color: EMAIL_COLORS.orange, soft: EMAIL_COLORS.orangeSoft, dark: EMAIL_COLORS.orangeDark },
+        { emoji: '🃏', title: '99 credits a month',      desc: 'Study packs and essay grades all term, instead of 4 a month.',     color: EMAIL_COLORS.orange, soft: EMAIL_COLORS.orangeSoft, dark: EMAIL_COLORS.orangeDark },
         { emoji: '📚', title: 'Complete source lists',   desc: 'Every citation for your topic, plus PDF & Word export.',           color: EMAIL_COLORS.blue,   soft: EMAIL_COLORS.blueSoft,   dark: EMAIL_COLORS.blueDark },
       ];
       const valueRowsHtml = valueRows.map((f) => `

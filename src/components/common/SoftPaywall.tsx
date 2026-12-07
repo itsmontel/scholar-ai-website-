@@ -27,6 +27,7 @@ import {
 import { useFlashOffer } from '../../hooks/useFlashOffer';
 import type { EssayUnlockSummary } from '../../utils/paywall';
 import { openVerifyEmailIfNeeded } from '../../utils/verifyEmail';
+import TrialOfferModal from './TrialOfferModal';
 
 /* ═══════════════════════════════════════════════════════════════
    SoftPaywall — Duolingo-style upsell modal.
@@ -466,6 +467,29 @@ const SoftPaywall = ({
       )}
     </button>
   );
+
+  // Anyone who can still start the free trial gets the trial screen: what
+  // is waiting, what it unlocks and when anything is charged. Past
+  // subscribers and past trials get the paid branches below.
+  if (showTrial && !hard) {
+    return (
+      <TrialOfferModal
+        firstName={firstName}
+        essayUnlock={essayUnlock}
+        loading={isCheckoutLoading}
+        error={checkoutError}
+        onStart={() => {
+          trackEvent('trial_cta_clicked', { source: 'trial_offer', essay: !!essayUnlock });
+          void handleStartTrial(undefined, 'pro');
+        }}
+        onDismiss={() => {
+          try { localStorage.setItem(LAST_CHANCE_PAYWALL_SHOWN_KEY, '1'); } catch { /* ignore */ }
+          onDismiss();
+        }}
+        onNavigate={onNavigate}
+      />
+    );
+  }
 
   return (
     <div

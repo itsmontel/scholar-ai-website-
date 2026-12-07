@@ -41,7 +41,7 @@ const PILLARS: { key: Ask; label: string; title: string; icon: string; points: s
       'Marked the US or the UK way',
       'Your citations checked in the style you use',
     ],
-    cost: 'Your grade and score are free. A grade costs 2 credits.',
+    cost: 'The first quarter is marked free. Your full grade comes with a 7-day free trial.',
     cta: 'Grade my essay',
   },
   {
@@ -53,7 +53,7 @@ const PILLARS: { key: Ask; label: string; title: string; icon: string; points: s
       'A pack from a topic or from your own notes',
       'A lesson, flashcards, a quiz and a crossword',
       'Word Blitz, Word Tower and Crater Blast on the same terms',
-      'Free packs are complete, and kept for 30 days',
+      'Try the first quarter of every pack free; the whole pack with the 7-day trial',
     ],
     cost: 'A study pack costs 1 credit.',
     cta: 'Make a study pack',

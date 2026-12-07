@@ -772,7 +772,7 @@ const BlogPostContent: React.FC<BlogPostContentProps> = ({ slug, onNavigate }) =
 
           <h2 className={h2}>Check your whole essay before you submit</h2>
           <p className={p}>
-            A conclusion can only be as strong as the argument it finishes. If you want to know how the whole essay reads to a grader, <a href="/" onClick={handleNavigate('landing')} className={internalLink}>WriteScholar&apos;s free AI essay grader</a> gives you an estimated grade, a score for every rubric category and line-by-line comments in about a minute. Paste your essay or upload a .docx. Your first grade each month is free, with no card. The grade is an estimate to guide your revision, not a guarantee of the mark you will receive.
+            A conclusion can only be as strong as the argument it finishes. If you want to know how the whole essay reads to a grader, <a href="/" onClick={handleNavigate('landing')} className={internalLink}>WriteScholar&apos;s free AI essay grader</a> gives you an estimated grade, a score for every rubric category and line-by-line comments in about a minute. Paste your essay or upload a .docx. It is free to start with no card: the first quarter of your essay is marked free, and your full grade comes with a 7-day free trial. The grade is an estimate to guide your revision, not a guarantee of the mark you will receive.
           </p>
           <a href="/" onClick={handleNavigate('landing')} className={ctaButton}>
             Grade my essay free →
@@ -956,7 +956,7 @@ const BlogPostContent: React.FC<BlogPostContentProps> = ({ slug, onNavigate }) =
             The hardest part of revising your own essay is seeing it the way a grader will. You know what you meant, so you read what you meant. That is why a second read, from a classmate, a tutor or your campus writing center, catches things you cannot.
           </p>
           <p className={p}>
-            You can also get one in about a minute. <a href="/" onClick={handleNavigate('landing')} className={internalLink}>WriteScholar&apos;s free AI essay grader</a> reads your essay the way a strict grader would and gives you an estimated grade, a score for every rubric category and line-by-line comments marking what is strong, what needs work and what is costing you marks. Your first grade each month is free, with no card, so you can see which of the eight fixes above your essay actually needs before you spend time on the wrong ones. The grade is an estimate to guide your revision, not a promise of the mark you will get. If you want to understand what it can and cannot judge, read <a href="/blog/how-accurate-are-ai-essay-graders" className={internalLink}>how accurate AI essay graders are</a>.
+            You can also get one in about a minute. <a href="/" onClick={handleNavigate('landing')} className={internalLink}>WriteScholar&apos;s free AI essay grader</a> reads your essay the way a strict grader would and gives you an estimated grade, a score for every rubric category and line-by-line comments marking what is strong, what needs work and what is costing you marks. The first quarter of your essay is marked free, with no card, so you can see which of the eight fixes above your essay actually needs before you spend time on the wrong ones. The grade is an estimate to guide your revision, not a promise of the mark you will get. If you want to understand what it can and cannot judge, read <a href="/blog/how-accurate-are-ai-essay-graders" className={internalLink}>how accurate AI essay graders are</a>.
           </p>
           <a href="/" onClick={handleNavigate('landing')} className={ctaButton}>
             Grade my essay free →
@@ -2795,7 +2795,7 @@ const BlogPostContent: React.FC<BlogPostContentProps> = ({ slug, onNavigate }) =
               {
                 question: 'Can I check my grade more than once?',
                 answer:
-                  'Yes — and you should. The grade-check → revise → re-check loop is the whole point. On WriteScholar, your first grade each month is free, so you can try it on your own writing, and Pro gives you 99 credits a month plus the rewrites for weekly papers, with unused credits rolling over.',
+                  'Yes — and you should. The grade-check → revise → re-check loop is the whole point. On WriteScholar, the first quarter of each essay is marked free, so you can try it on your own writing, and Pro (free for 7 days) gives you your grade, 99 credits a month plus the rewrites for weekly papers, with unused credits rolling over.',
               },
               {
                 question: 'Does it work for research papers and longer essays?',
@@ -2960,7 +2960,7 @@ const BlogPostContent: React.FC<BlogPostContentProps> = ({ slug, onNavigate }) =
             The biggest mistake students make is turning in first drafts. A single pass with an AI essay checker catches issues you would have missed. Weak thesis. Flabby transitions. Missing evidence. Citation errors. The fixes are usually quick. A stronger draft goes in. Better feedback comes back from your professor. Need to stay focused while you revise? <a href="/focus-mode" onClick={handleNavigate('focus-mode')} className={internalLink}>Focus Mode</a> blocks distracting sites until you study or solve a puzzle. Fewer tabs, fewer rabbit holes.
           </p>
           <p className={p}>
-            <a href="/essay-grader" onClick={handleNavigate('ai-essay-editor')} className={internalLink}>WriteScholar&apos;s AI college essay grader</a> gives you professor-style feedback in seconds. Inline annotations mark strengths, improvements, and concerns. The grade-level rubric scores your work against academic criteria. Add your assignment rubric and the analysis aligns to your professor&apos;s expectations. Built for college and university students. See our <a href="/pricing" onClick={handleNavigate('pricing')} className={internalLink}>pricing</a> for details. Your first grade each month is free, no card.
+            <a href="/essay-grader" onClick={handleNavigate('ai-essay-editor')} className={internalLink}>WriteScholar&apos;s AI college essay grader</a> gives you professor-style feedback in seconds. Inline annotations mark strengths, improvements, and concerns. The grade-level rubric scores your work against academic criteria. Add your assignment rubric and the analysis aligns to your professor&apos;s expectations. Built for college and university students. See our <a href="/pricing" onClick={handleNavigate('pricing')} className={internalLink}>pricing</a> for details. It is free to start, no card.
           </p>
           <a href="/signup" onClick={handleNavigate('signup')} className={ctaButton}>
             Check your essay free →

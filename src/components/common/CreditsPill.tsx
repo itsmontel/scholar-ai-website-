@@ -205,7 +205,7 @@ export default function CreditsPill({
           {freeLive && credits && (
             <Note tone={remaining <= 0 ? 'warn' : 'info'}>
               {remaining > 0
-                ? `Free credits buy study packs and essay grades. A free essay grade shows your grade, your score and a sample of the comments. Pro opens every comment, every section score, the rewrites, one-click fixes and citations.`
+                ? `Free credits buy study packs and essay grades. A free essay grade marks the first quarter of your essay. Pro opens your grade, every comment, every section score, the rewrites, one-click fixes and citations, free for 7 days.`
                 : `You've used your ${credits.total} free credits this month. They reset ${freeResets ?? 'on the 1st'}, or Pro gives you ${MONTHLY_CREDITS.pro} credits a month and every rewrite.`}
             </Note>
           )}

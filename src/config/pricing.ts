@@ -2,20 +2,24 @@
  * Pricing and offer policy. One place that decides what the front door
  * sells and where any discount is allowed to appear.
  *
- * Current model (2026-11-18):
+ * Current model (2026-12-07):
  *   Free      4 credits a month, no card. An essay grade (200 to 10,000 words)
  *             costs 2 credits and a study pack costs 1. A free essay
- *             grade is a taste (since 2026-12-05): the grade, the score,
- *             the strongest and weakest rubric section and up to 3
- *             comments in full; everything else is locked and cut on the
- *             server in analysisRedaction.js. Free study packs are
- *             complete and kept for 30 days.
+ *             grade shows the first quarter of the essay fully marked
+ *             (comments and fixes), the strongest and weakest rubric
+ *             section, and how many comments are in the rest. The grade,
+ *             the score and everything after the first quarter are locked,
+ *             cut on the server in analysisRedaction.js. Free study packs
+ *             are complete and kept for 30 days.
+ *   Trial     TRIAL_DAYS days of Pro free with TRIAL_CREDITS credits. Card
+ *             taken at Stripe checkout, $0 today, then Pro at full price
+ *             unless cancelled. One per inbox, never for past subscribers.
  *   Pro       $19.99/mo, 99 credits. New subscribers pay $9.99 for the
  *             first month (WELCOME_PROMO_CODE).
  *   Premium   $39.99/mo, 199 credits. First month $19.99.
  *
- * The $1 trial and the card-required free trial are retired
- * (TRIAL_DAYS = 0). Citation searches are Pro only. The struck-through
+ * The $1 trial is retired; the free trial replaced it on 2026-12-07.
+ * Citation searches are Pro only. The struck-through
  * "list price" is retired too (LAUNCH_OFFER_ENABLED = false): the only
  * struck-through price shown is the real monthly price next to the
  * first-month price.
@@ -95,19 +99,19 @@ export const FLASH_FIRST_MONTH_PRICE = 4.99;
 export const FLASH_OFFER_HOURS = 24;
 
 /**
- * Length of the card-required trial, in days. 0 = no trial (current).
+ * Length of the free trial, in days. 0 = no trial.
  * Must match TRIAL_DAYS in backend/src/services/creditService.js.
  */
-export const TRIAL_DAYS = 0;
-/** Charged to start the (retired) trial. Kept for old post-checkout copy. */
-export const TRIAL_PRICE = 1;
+export const TRIAL_DAYS = 7;
+/** Charged to start the trial. 0 = free (matches TRIAL_FEE_CENTS on the backend). */
+export const TRIAL_PRICE = 0;
 
 /**
  * Credits. An essay analysis, a study pack and a citation search each
  * cost 1. Unused credits roll over each month, up to CREDIT_CAP.
  * Mirrors backend/src/services/creditService.js.
  */
-export const TRIAL_CREDITS = 5;
+export const TRIAL_CREDITS = 20;
 /** Free accounts: credits per calendar month (grades or study packs), resetting on the 1st. */
 export const FREE_CREDITS = 4;
 /** Legacy: the free tier no longer expires after a week. */
@@ -117,9 +121,10 @@ export const FREE_GRADE_MIN_WORDS = 200;
 export const FREE_GRADE_MAX_WORDS = 10000;
 export const PRO_GRADE_MAX_WORDS = 15000;
 /**
- * Free study packs are complete: every flashcard, the crossword and the
- * games. false restores the old preview (FREE_PACK_FLASHCARDS cards, the
- * rest behind Pro).
+ * Since 2026-12-07 free study packs are cut on the server
+ * (backend/src/services/packRedaction.js): the first quarter of the lesson,
+ * flashcards and quiz; the crossword and games locked. These two constants
+ * only drive an older browser-side lock and should stay as they are.
  */
 /**
  * Whether the landing page's two buttons open the "try it first" pop-up

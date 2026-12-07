@@ -230,6 +230,9 @@ const SERVER_EVENTS = new Set<string>([
   'outline_limit_hit',
   'door_flow_closed',
   'door_flow_done',
+  // Free trial funnel (2026-12-07): reached a lock, clicked an unlock button.
+  'lock_viewed',
+  'upgrade_clicked',
 ]);
 const ANON_ID_KEY = 'ws_anon_id';
 
