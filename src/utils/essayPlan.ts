@@ -30,6 +30,12 @@ export interface WritingUsage {
   helpsLeft: number;
   /** When both allowances start again (ISO), if known. */
   resetsAt?: string | null;
+  /** Next-sentence suggestions, which come back every day. */
+  suggestsLimit?: number;
+  suggestsLeft?: number;
+  /** Free plan only: the monthly allowance on top of the daily one. null on paid plans. */
+  suggestsMonthLimit?: number | null;
+  suggestsMonthLeft?: number | null;
 }
 export interface EssayPlanResult {
   title: string;
@@ -46,7 +52,7 @@ export interface EssayPlan {
   sections: OutlineSection[];
   wordTarget: number;
 }
-export type HelpKind = 'start' | 'next' | 'check' | 'clearer' | 'shorter' | 'formal' | 'fix';
+export type HelpKind = 'start' | 'next' | 'check' | 'clearer' | 'shorter' | 'formal' | 'fix' | 'continue' | 'expand' | 'counter' | 'estimate';
 /** Feedback on one section of an unfinished draft. No grade: the essay is not finished. */
 export interface CheckHelp {
   kind: 'check';
@@ -66,14 +72,45 @@ export const GRADE_READY_SHARE = 0.8;
 /** What to write next in a paragraph that is already started: what it has done so far, and two ways to carry on. */
 export interface NextHelp { kind: 'next'; sofar: string; moves: { what: string; starter: string }[]; questions: string[]; usage?: WritingUsage }
 export interface StartHelp { kind: 'start'; starters: string[]; questions: string[]; usage?: WritingUsage }
-export interface RewriteHelp { kind: 'clearer' | 'shorter' | 'formal' | 'fix'; replacement: string; why: string; usage?: WritingUsage }
+export interface RewriteHelp {
+  kind: 'clearer' | 'shorter' | 'formal' | 'fix' | 'continue' | 'expand' | 'counter';
+  replacement: string;
+  why: string;
+  /** 'after' means the words go after the passage instead of replacing it. */
+  mode?: 'replace' | 'after';
+  usage?: WritingUsage;
+}
+/** A rough range for a nearly finished draft. Never a single grade. */
+export interface EstimateHelp { kind: 'estimate'; low: string; high: string; holding: string; lift: string; usage?: WritingUsage }
+/** A published work found in Crossref. Every field comes from its record there. */
+export interface FoundSource {
+  doi: string;
+  url: string;
+  kind: 'book' | 'journal';
+  title: string;
+  authors: { given: string; family: string }[];
+  year: string;
+  container: string;
+  publisher: string;
+  volume: string;
+  issue: string;
+  pages: string;
+  cited: number;
+  abstract: string;
+}
 
 /** An API failure the UI can show as is. `upgrade` means a paid plan would lift the limit. */
 export class WritingError extends Error {
   upgrade: boolean;
-  constructor(message: string, upgrade = false) {
+  /** The feature is not on this plan at all (as opposed to an allowance that ran out). */
+  locked: boolean;
+  /** Nothing the student needs to be told about (an automatic check that hit its daily cap). */
+  quiet: boolean;
+  constructor(message: string, upgrade = false, locked = false, quiet = false) {
     super(message);
     this.upgrade = upgrade;
+    this.locked = locked;
+    this.quiet = quiet;
   }
 }
 
@@ -91,7 +128,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const json = await res.json().catch(() => null);
   if (!res.ok || !json?.success) {
-    throw new WritingError(json?.message || 'Something went wrong. Try again.', !!json?.upgrade);
+    throw new WritingError(json?.message || 'Something went wrong. Try again.', !!json?.upgrade, !!json?.locked, !!json?.quiet);
   }
   return json.data as T;
 }
@@ -113,8 +150,46 @@ export function requestWritingHelp(body: {
   instruction?: string;
   /** For `next`: where this paragraph sits in the essay, how far it has got, and whether it cites anything yet. */
   place?: { index: number; total: number; outline: string[]; words: number; target: number; citations: number };
+  /** Which part of the outline this is about (0 is the first). The free plan covers the first only. */
+  section?: number;
+  /** A check the editor ran by itself. It has its own daily allowance and spends no writing help. */
+  auto?: boolean;
 }) {
-  return call<StartHelp | NextHelp | RewriteHelp | CheckHelp>('/help', { method: 'POST', body: JSON.stringify(body) });
+  return call<StartHelp | NextHelp | RewriteHelp | CheckHelp | EstimateHelp>('/help', { method: 'POST', body: JSON.stringify(body) });
+}
+
+/** The next few words at the cursor. `signal` cancels it when the student types on. */
+export function requestSuggestion(
+  body: { question?: string; thesis?: string; heading?: string; goal?: string; before: string },
+  signal?: AbortSignal,
+) {
+  return call<{ text: string; left: number; limit: number; monthLeft?: number | null; monthLimit?: number | null; paid: boolean }>('/suggest', { method: 'POST', body: JSON.stringify(body), signal });
+}
+
+/** Real published sources for a sentence, or for words the student typed. */
+export const requestSources = (body: { claim?: string; question?: string; thesis?: string; query?: string }) =>
+  call<{ sources: FoundSource[]; queries: string[]; usage?: WritingUsage }>('/sources', { method: 'POST', body: JSON.stringify(body) });
+
+/* ─── Reading the question: what kind of essay, and how long ─────── */
+export const ESSAY_KINDS = ['Argumentative', 'Analytical', 'Compare and contrast', 'Reflective'] as const;
+export type EssayKind = (typeof ESSAY_KINDS)[number];
+
+/** The kind of essay a question is asking for, read from its wording. */
+export function guessEssayKind(question: string): EssayKind {
+  const q = question.toLowerCase();
+  if (/\b(compare|contrast|similarit|differences? between|versus|\bvs\b)/.test(q)) return 'Compare and contrast';
+  if (/\b(reflect|your own experience|what did you learn|personal (statement|experience)|a time when)/.test(q)) return 'Reflective';
+  if (/\b(to what extent|how far|do you agree|should|argue|is it (right|fair|true)|was .* (justified|too|right)|evaluate|assess|discuss)\b/.test(q)) return 'Argumentative';
+  return 'Analytical';
+}
+
+/** A word count named in the question or the brief ("1,500 words", "2000-word essay"), or null. */
+export function guessEssayLength(text: string): number | null {
+  const hits = [...text.matchAll(/(\d{1,2}[,.]?\d{3}|\d{3,5})\s*(?:-|–)?\s*words?\b/gi)]
+    .map((m) => Number(m[1].replace(/[,.]/g, '')))
+    .filter((n) => n >= ESSAY_MIN_WORDS && n <= ESSAY_MAX_WORDS);
+  // "1,500 to 2,000 words": aim for the top of the range.
+  return hits.length ? Math.max(...hits) : null;
 }
 
 export function saveEssayPlan(docId: string, plan: EssayPlan) {

@@ -256,7 +256,7 @@ const PricingPage = ({ onNavigate, user, onLogout }: PricingPageProps) => {
         'Check any essay against your professor’s rubric',
         'Walk into exams ready with full flashcards, quizzes, crossword, and Crater Blast',
         'Get through any reading in minutes with the Paper Summarizer',
-        'Essay writer: 100 outlines and 500 writing helps a month',
+        'Essay writer: a coach in every paragraph, next-sentence suggestions, real sources to cite, 100 outlines and 500 writing helps a month',
         '99 credits a month: an essay check costs 2, a study pack or citation search 1 (100MB uploads)',
         'Unused credits roll over every month, up to 499'
       ],
@@ -278,7 +278,7 @@ const PricingPage = ({ onNavigate, user, onLogout }: PricingPageProps) => {
       features: [
         'Everything in Pro',
         '199 credits a month for finals, dissertations and heavy research terms',
-        'Essay writer: 250 outlines and 1,000 writing helps a month',
+        'Essay writer: everything in Pro, with 250 outlines and 1,000 writing helps a month',
         'Hit the 499 rollover cap twice as fast',
         'Summarise every paper on your reading list, no cap',
         'Keep every draft and source in one place with 1GB of storage'

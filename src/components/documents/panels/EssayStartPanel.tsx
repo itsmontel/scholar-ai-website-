@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BTN_GREEN, BTN_WHITE, FONT } from '../../landing/webStyle';
 import { trackEvent } from '../../../utils/analytics';
-import { CITE_STYLES, isCiteStyle, type CiteStyle } from '../../../utils/citations';
+import { isCiteStyle } from '../../../utils/citations';
 import {
   BRIEF_MAX_CHARS,
+  ESSAY_KINDS,
   RUBRIC_ACCEPT,
   ESSAY_MAX_WORDS,
   ESSAY_MIN_WORDS,
@@ -11,11 +12,14 @@ import {
   WritingError,
   clearEssayAutobuild,
   fetchWritingUsage,
+  guessEssayKind,
+  guessEssayLength,
   peekEssayAutobuild,
   takeEssayAnswers,
   resetDay,
   readRubricFile,
   requestEssayPlan,
+  type EssayKind,
   type EssayPlan,
   type OutlineSection,
   type ThesisOption,
@@ -25,14 +29,18 @@ import {
 /**
  * "Write an essay": the step before a draft exists.
  *
- * The student pastes the question they were set, answers four one-tap
- * questions (kind, citation style, length, rubric), picks one of three
- * arguments, adjusts the outline, and opens it in the editor as headings to
- * write under. Nothing here writes the essay; it only gets them started.
+ * One box. The student pastes the question they were set and presses one
+ * button. The kind of essay and its length are read from the question (and
+ * shown, so a wrong guess is one tap to fix), a rubric is optional, and the
+ * citation style is asked later, when the first source is added.
+ *
+ * What comes back is one argument and its outline. "Try a different angle"
+ * swaps in another; the student can also write their own. Nothing here
+ * writes the essay.
  */
 const QUESTION_DRAFT_KEY = ESSAY_QUESTION_DRAFT_KEY;
-const KINDS = ['Argumentative', 'Analytical', 'Compare and contrast', 'Reflective', 'Not sure'] as const;
-const LENGTHS = [1000, 1500, 2000, 3000] as const;
+const LENGTHS = [500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000] as const;
+const QUICK_LENGTHS = [1000, 1500, 2000, 3000] as const;
 const MIN_WORDS = ESSAY_MIN_WORDS;
 const MAX_WORDS = ESSAY_MAX_WORDS;
 // Short enough that all three sit on one line beside "Or try one".
@@ -41,33 +49,6 @@ const EXAMPLES = [
   'Was the Treaty of Versailles too harsh?',
   'Should social media be regulated?',
 ];
-const OWN = -1;
-const STEP_COUNT = 4;
-const KIND_HINT: Record<(typeof KINDS)[number], string> = {
-  Argumentative: 'Take a side and defend it.',
-  Analytical: 'Break something down and explain how it works.',
-  'Compare and contrast': 'Set two things side by side.',
-  Reflective: 'Write about your own experience and what it taught you.',
-  'Not sure': 'Scholar will work it out from the question.',
-};
-/** Where each style is common, and what a citation in it looks like. */
-const CITE_INFO: Record<CiteStyle, { where: string; example: string }> = {
-  APA: { where: 'Psychology, education and the sciences', example: '(Smith, 2020)' },
-  MLA: { where: 'English and the humanities', example: '(Smith 25)' },
-  Chicago: { where: 'History and some social sciences', example: '(Smith 2020)' },
-  Harvard: { where: 'Widely used at UK universities', example: '(Smith, 2020)' },
-  IEEE: { where: 'Engineering, computing and technology', example: '[1]' },
-  Vancouver: { where: 'Medicine, nursing and health sciences', example: '[1]' },
-};
-/** The banner asks one thing at a time: its heading for the question screen and each step after it. */
-const STEP_HEAD = [
-  { pre: 'What is the essay ', hi: 'about', post: '?', sub: 'Paste the question you were set. A few quick questions, then your outline.' },
-  { pre: 'What ', hi: 'kind', post: ' of essay is it?', sub: 'Pick the closest. It shapes how the outline argues.' },
-  { pre: 'Which ', hi: 'citation style', post: ' does your course use?', sub: 'It is usually named in your assignment brief. You can change it later.' },
-  { pre: 'How many ', hi: 'words', post: ' does it need to be?', sub: 'Each paragraph gets a share of the total.' },
-  { pre: 'Do you have a ', hi: 'rubric', post: ' or brief?', sub: 'Paste it or upload the file, and the outline follows what your marker asks for. Leave it empty if you have none.' },
-];
-const STEP_MASCOT = ['/mascot-pointing.webp', '/mascot-thinking-still.webp', '/mascot-thinking-still.webp', '/mascot-thinking-still.webp', '/mascot-paper-still.webp'];
 /** Shared with the editor's Cite button and the grader, so the style is chosen once. */
 const CITE_STYLE_KEY = 'writescholar_editor_citation_style';
 
@@ -83,8 +64,11 @@ const spin = (
     <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth={3} strokeLinecap="round" />
   </svg>
 );
+const caret = (
+  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"><path d="M6 9l6 6 6-6" /></svg>
+);
 
-const BUILD_STEPS = ['Reading your question', 'Finding three arguments you could make', 'Planning each paragraph'];
+const BUILD_STEPS = ['Reading your question', 'Choosing the strongest argument', 'Planning each paragraph'];
 
 /** While the outline is built: Scholar thinking, the three things being done, and the shape of what is coming. */
 function Building() {
@@ -95,7 +79,7 @@ function Building() {
   }, []);
   return (
     <div className="ws-rise flex flex-col gap-5">
-      <p className="sr-only" aria-live="polite">Building three possible arguments and an outline for each. This takes a few seconds.</p>
+      <p className="sr-only" aria-live="polite">Building your outline. This takes a few seconds.</p>
       <div className="flex flex-wrap items-center gap-5 rounded-[26px] border border-[#E4D4F8] bg-white p-5 dark:border-stone-700 dark:bg-stone-900">
         <img src="/mascot-thinking-still.webp" alt="" width={96} height={96} className="ws-bob h-24 w-24 shrink-0 object-contain" />
         <ol aria-hidden className="m-0 flex min-w-0 flex-1 basis-[260px] list-none flex-col gap-2.5 p-0">
@@ -131,20 +115,15 @@ const chip = (on: boolean) =>
       ? 'border-[#8A48C7] bg-[#A560E8] font-black text-white'
       : 'border-[#E4D4F8] bg-[#F7F1FF] font-extrabold text-stone-900 hover:border-[#C9A0F0] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100'
   }`;
+/** A guess shown as a chip that is really a menu: one tap to correct it. */
+const pick = 'min-h-[44px] cursor-pointer appearance-none rounded-full border-2 border-b-4 border-[#E4D4F8] bg-[#F7F1FF] pl-4 pr-9 text-[14.5px] font-extrabold text-stone-900 hover:border-[#C9A0F0] focus:border-[#A560E8] focus:outline-none focus:ring-4 focus:ring-[#A560E8]/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100';
 /** The same outline with its word counts scaled, in proportion, to add up to about `total`. */
 const scaleOutline = (list: OutlineSection[], total: number): OutlineSection[] => {
   const sum = list.reduce((acc, x) => acc + (x.words || 0), 0) || 1;
   return list.map((x) => ({ ...x, words: Math.max(30, Math.round(((x.words || 0) * total) / sum / 10) * 10) }));
 };
-
-/** A big, one-tap answer on a step screen. */
-const opt = (on: boolean) =>
-  `min-h-[68px] rounded-[18px] border-2 border-b-4 px-4 py-3 text-left transition-all hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 ${
-    on
-      ? 'border-[#8A48C7] bg-[#A560E8] text-white'
-      : 'border-[#E4D4F8] bg-[#FBF8FF] text-stone-900 hover:border-[#C9A0F0] dark:border-stone-700 dark:bg-stone-800 dark:text-stone-100'
-  }`;
 const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-b-4 border-[#E4D4F8] bg-white text-[#7733B5] transition-all hover:-translate-y-0.5 active:translate-y-0.5 active:border-b-2 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 dark:border-stone-700 dark:bg-stone-900 dark:text-[#C9A0F0]';
+const link = 'min-h-[44px] text-[14.5px] font-black text-[#7733B5] underline hover:text-[#5F2594] disabled:opacity-60 dark:text-[#C9A0F0]';
 
 export default function EssayStartPanel({
   onStart,
@@ -163,27 +142,17 @@ export default function EssayStartPanel({
     try { return sessionStorage.getItem(QUESTION_DRAFT_KEY) || ''; } catch { return ''; }
   });
   const [brief, setBrief] = useState('');
+  const [briefOpen, setBriefOpen] = useState(false);
   /** The rubric file being read, the one that was read, and anything to say about it. */
   const [briefReading, setBriefReading] = useState(false);
   const [briefFile, setBriefFile] = useState<string | null>(null);
   const [briefNote, setBriefNote] = useState<{ text: string; warn: boolean } | null>(null);
   const [briefDrag, setBriefDrag] = useState(false);
   const briefFileRef = useRef<HTMLInputElement | null>(null);
-  /** 0 is the question; 1 to STEP_COUNT are the short questions asked before the outline is built. */
-  const [step, setStep] = useState(0);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>('Not sure');
-  const [length, setLength] = useState<number>(1500);
-  const [cite, setCite] = useState<CiteStyle | null>(() => {
-    try { const v = localStorage.getItem(CITE_STYLE_KEY); return isCiteStyle(v) ? v : null; } catch { return null; }
-  });
-  // An answer is only shown as chosen once the student has chosen it. The
-  // citation style they used last time is the one exception.
-  const [kindPicked, setKindPicked] = useState(false);
-  const [lengthPicked, setLengthPicked] = useState(false);
-  const [citePicked, setCitePicked] = useState(() => cite !== null);
-  /** Text in the "another length" field. */
-  const [customLen, setCustomLen] = useState('');
-  /** True while answers are being changed after an outline exists. */
+  /** What the student chose. Until they choose, the kind and length are read from the question. */
+  const [kindPick, setKindPick] = useState<EssayKind | null>(null);
+  const [lengthPick, setLengthPick] = useState<number | null>(null);
+  /** True while the question is being changed after an outline exists. */
   const [editing, setEditing] = useState(false);
   /** The outline's own length control, opened from its "Change" link. */
   const [lengthOpen, setLengthOpen] = useState(false);
@@ -195,9 +164,12 @@ export default function EssayStartPanel({
 
   const [title, setTitle] = useState('');
   const [theses, setTheses] = useState<ThesisOption[] | null>(null);
+  /** Which of the angles is showing. */
   const [picked, setPicked] = useState(0);
+  /** The student is writing their own thesis over the outline that is showing. */
+  const [own, setOwn] = useState(false);
   const [ownThesis, setOwnThesis] = useState('');
-  /** Outline edits are kept per thesis, so switching back keeps the changes. */
+  /** Outline edits are kept per angle, so switching back keeps the changes. */
   const [outlines, setOutlines] = useState<OutlineSection[][]>([]);
   const resultRef = useRef<HTMLDivElement | null>(null);
 
@@ -207,12 +179,17 @@ export default function EssayStartPanel({
     return () => { alive = false; };
   }, []);
 
+  const guessedKind = useMemo(() => guessEssayKind(question), [question]);
+  const guessedLength = useMemo(() => guessEssayLength(`${question}\n${brief}`), [question, brief]);
+  const kind: EssayKind = kindPick ?? guessedKind;
+  const length = lengthPick ?? guessedLength ?? 1500;
+  const lengthOptions = useMemo(() => [...new Set<number>([...LENGTHS, length])].sort((a, b) => a - b), [length]);
+
   const lengthOk = length >= MIN_WORDS && length <= MAX_WORDS;
   const ready = question.trim().length >= 12 && lengthOk;
-  const outlineIndex = picked === OWN ? 0 : picked;
-  const sections = outlines[outlineIndex] ?? [];
+  const sections = outlines[picked] ?? [];
   const totalWords = useMemo(() => sections.reduce((a, s) => a + (s.words || 0), 0), [sections]);
-  const thesisText = picked === OWN ? ownThesis.trim() : theses?.[picked]?.thesis ?? '';
+  const thesisText = own ? ownThesis.trim() : theses?.[picked]?.thesis ?? '';
   /** No outlines left this period and none built yet: the way forward is a blank draft. */
   const outOfOutlines = !!usage && usage.plansLeft <= 0 && !theses;
   // Seen once per visit to this screen: how many people arrive with no outlines left.
@@ -235,11 +212,12 @@ export default function EssayStartPanel({
       // The word counts always add up to the length that was asked for.
       setOutlines(plan.theses.map((t) => scaleOutline(t.outline, length)));
       setPicked(0);
-      setStep(0);
+      setOwn(false);
       setEditing(false);
       setLengthOpen(false);
       if (plan.usage) setUsage(plan.usage);
       trackEvent('tool_next_step', { tool: 'essay_plan', from: source, kind, length, has_brief: !!brief.trim() });
+      trackEvent('writer_outline_built', { from: source, kind, words: length, paid: !!plan.usage?.paid });
       window.setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     } catch (e) {
       const err = e instanceof WritingError ? e : new WritingError('Could not build the outline. Try again.');
@@ -267,27 +245,29 @@ export default function EssayStartPanel({
     }
   };
 
-  // A question typed on the dashboard arrives ready: go straight to the short questions.
-  // Answers already given in the landing pop-up: fill them in and build at once.
+  // A question typed on the dashboard or the landing page arrives ready, so
+  // the outline is built at once. Answers given in the landing pop-up (kind,
+  // length, rubric, citation style) are used as they are.
   const handedOver = useRef(false);
   const [autoBuild, setAutoBuild] = useState(false);
   useEffect(() => {
-    if (handedOver.current || peekEssayAutobuild() == null) return;
+    if (handedOver.current) return;
+    const handed = peekEssayAutobuild();
+    if (handed == null) return;
     handedOver.current = true;
     clearEssayAutobuild();
     if (question.trim().length < 12) return;
     const a = takeEssayAnswers();
-    if (!a) { setStep(1); return; }
-    const k = KINDS.find((x) => x === a.kind);
-    if (k) { setKind(k); setKindPicked(true); }
-    if (isCiteStyle(a.cite)) {
-      setCite(a.cite);
-      setCitePicked(true);
-      try { localStorage.setItem(CITE_STYLE_KEY, a.cite); } catch { /* ignore */ }
+    if (a) {
+      const k = ESSAY_KINDS.find((x) => x === a.kind);
+      if (k) setKindPick(k);
+      if (isCiteStyle(a.cite)) { try { localStorage.setItem(CITE_STYLE_KEY, a.cite); } catch { /* ignore */ } }
+      if (a.length >= MIN_WORDS && a.length <= MAX_WORDS) setLengthPick(a.length);
+      if (a.brief.trim()) { setBrief(a.brief); setBriefOpen(true); }
+    } else if (handed !== 1500 || guessEssayLength(question) == null) {
+      // 1,500 is the dashboard's default: a length named in the question itself wins over it.
+      setLengthPick(handed);
     }
-    if (a.length >= MIN_WORDS && a.length <= MAX_WORDS) { setLength(a.length); setLengthPicked(true); }
-    if (a.brief.trim()) setBrief(a.brief);
-    setStep(STEP_COUNT);
     setAutoBuild(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -301,7 +281,7 @@ export default function EssayStartPanel({
 
   /** A new length rescales every outline's word counts in proportion; nothing is rebuilt. */
   const changeLength = (n: number) => {
-    setLength(n);
+    setLengthPick(n);
     if (!(n >= MIN_WORDS && n <= MAX_WORDS)) return;
     setOutlines((all) => all.map((list) => scaleOutline(list, n)));
   };
@@ -325,21 +305,12 @@ export default function EssayStartPanel({
     }
   };
 
-  const customN = Number(customLen);
-  const customOk = customLen !== '' && customN >= MIN_WORDS && customN <= MAX_WORDS;
-  const applyCustomLength = () => {
-    if (!customOk) return;
-    setLength(customN);
-    setLengthPicked(true);
-    setStep(4);
-  };
-  const head = STEP_HEAD[step] ?? STEP_HEAD[0];
   /** Once an outline exists the banner folds into one line, so the thesis and outline are what is in view. */
   const collapsed = !!theses && !editing;
-  const summary = [kind, cite ?? 'Citation style later', `${length.toLocaleString('en-US')} words`, ...(brief.trim() ? ['Rubric added'] : [])];
+  const summary = [kind, `${length.toLocaleString('en-US')} words`, ...(brief.trim() ? ['Rubric added'] : [])];
 
   const editSections = (fn: (list: OutlineSection[]) => OutlineSection[]) =>
-    setOutlines((all) => all.map((list, i) => (i === outlineIndex ? fn(list) : list)));
+    setOutlines((all) => all.map((list, i) => (i === picked ? fn(list) : list)));
   const move = (i: number, by: number) => editSections((list) => {
     const j = i + by;
     if (j < 0 || j >= list.length) return list;
@@ -347,13 +318,19 @@ export default function EssayStartPanel({
     [next[i], next[j]] = [next[j], next[i]];
     return next;
   });
+  const outlineIndex = picked;
+
+  const nextAngle = () => {
+    if (!theses) return;
+    setOwn(false);
+    setPicked((n) => (n + 1) % theses.length);
+    trackEvent('tool_next_step', { tool: 'essay_plan', from: 'next_angle' });
+  };
 
   const start = async () => {
     if (!canStart || opening) return;
     setOpening(true);
     setError(null);
-    // The Cite button and the grader both read this, so it is only asked here.
-    if (cite) { try { localStorage.setItem(CITE_STYLE_KEY, cite); } catch { /* noop */ } }
     const ok = await onStart({
       title: title || 'Untitled essay',
       question: question.trim(),
@@ -372,7 +349,7 @@ export default function EssayStartPanel({
 
   return (
     <div className="flex flex-col gap-6" style={FONT}>
-      {/* ── Ask: the purple banner. One thing is asked at a time, and the heading is that question. ── */}
+      {/* ── Ask: one box in the purple banner ── */}
       {collapsed ? (
         <section aria-label="Your essay" className="ws-rise flex flex-wrap items-center gap-4 rounded-[26px] bg-gradient-to-b from-[#A863EA] via-[#8E48CF] to-[#6A2AA6] px-5 py-4 text-white shadow-[0_30px_60px_-34px_rgba(90,45,140,0.8)] sm:px-6">
           <img src="/mascot-pointing.webp" alt="" width={64} height={64} className="h-14 w-14 shrink-0 object-contain sm:h-16 sm:w-16" />
@@ -385,7 +362,7 @@ export default function EssayStartPanel({
               ))}
             </ul>
           </div>
-          <button type="button" onClick={() => { setEditing(true); setStep(0); }} className={`${BTN_WHITE} min-h-[48px] rounded-[14px] px-5 text-[15px]`}>Change my answers</button>
+          <button type="button" onClick={() => setEditing(true)} className={`${BTN_WHITE} min-h-[48px] rounded-[14px] px-5 text-[15px]`}>Change the question</button>
         </section>
       ) : (
       <section
@@ -395,186 +372,71 @@ export default function EssayStartPanel({
         <span aria-hidden className="pointer-events-none absolute left-1/2 top-[130px] h-[900px] w-[900px] -translate-x-1/2 rounded-full bg-[#8A45C8]" />
         <div className="relative flex flex-col gap-[18px]">
           <div className="flex items-center gap-4">
-            <img src={STEP_MASCOT[step] ?? STEP_MASCOT[0]} alt="Scholar, the WriteScholar mascot" width={104} height={104} className="h-[76px] w-[76px] shrink-0 object-contain sm:h-[104px] sm:w-[104px]" />
-            <div key={step} className="ws-rise min-w-0">
+            <img src="/mascot-pointing.webp" alt="Scholar, the WriteScholar mascot" width={104} height={104} className="h-[76px] w-[76px] shrink-0 object-contain sm:h-[104px] sm:w-[104px]" />
+            <div className="min-w-0">
               <h1 className="m-0 text-[28px] font-black leading-[1.05] tracking-[-0.02em] sm:text-[38px]">
-                {head.pre}<span className="text-[#FFD84D]">{head.hi}</span>{head.post}
+                What is the essay <span className="text-[#FFD84D]">about</span>?
               </h1>
-              <p className="m-0 mt-1.5 text-[15px] font-bold text-[#F3EAFF] sm:text-[16.5px]">{head.sub}</p>
+              <p className="m-0 mt-1.5 text-[15px] font-bold text-[#F3EAFF] sm:text-[16.5px]">Paste the question you were set. Your outline is one button away.</p>
             </div>
           </div>
 
           <form
             className="flex flex-col gap-4 rounded-[26px] border-b-[6px] border-[#D9C2F2] bg-white p-4 text-stone-900 shadow-[0_30px_50px_-22px_rgba(42,21,64,0.55)] dark:bg-stone-900 dark:text-stone-50 sm:p-5"
-            onSubmit={(e) => { e.preventDefault(); if (step === 0) { if (ready) setStep(1); } else if (step === STEP_COUNT) void build('first'); }}
+            onSubmit={(e) => { e.preventDefault(); void build('first'); }}
           >
-            {step === 0 ? (
-              <>
-              <div className="flex flex-col gap-2">
-                <label htmlFor="essay-question" className="text-[12.5px] font-black uppercase tracking-[0.12em] text-[#7733B5] dark:text-[#C9A0F0]">Your essay question</label>
-                <textarea
-                  id="essay-question"
-                  value={question}
-                  onChange={(e) => {
-                    setQuestion(e.target.value);
-                    try { sessionStorage.setItem(QUESTION_DRAFT_KEY, e.target.value); } catch { /* noop */ }
-                  }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); if (ready) setStep(1); } }}
-                  rows={3}
-                  maxLength={2000}
-                  placeholder="For example: How does Shakespeare present ambition in Macbeth?"
-                  className="w-full resize-y rounded-[18px] border-2 border-[#DCC3F6] bg-[#FBF8FF] px-[18px] py-3.5 text-[17px] font-extrabold leading-[1.4] text-stone-900 placeholder:font-bold placeholder:text-stone-400 focus:border-[#A560E8] focus:outline-none focus:ring-4 focus:ring-[#A560E8]/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-50"
-                />
-                {question.trim().length === 0 && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400">Or try one:</span>
-                    {EXAMPLES.map((ex) => (
-                      <button key={ex} type="button" onClick={() => setQuestion(ex)} className="min-h-[36px] rounded-full bg-[#F7F1FF] px-3 text-left text-[13px] font-extrabold text-[#7733B5] hover:bg-[#EADCFB] dark:bg-stone-800 dark:text-[#C9A0F0]">{ex}</button>
-                    ))}
-                  </div>
-                )}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="essay-question" className="text-[12.5px] font-black uppercase tracking-[0.12em] text-[#7733B5] dark:text-[#C9A0F0]">Your essay question</label>
+              <textarea
+                id="essay-question"
+                value={question}
+                onChange={(e) => {
+                  setQuestion(e.target.value);
+                  try { sessionStorage.setItem(QUESTION_DRAFT_KEY, e.target.value); } catch { /* noop */ }
+                }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void build('first'); } }}
+                rows={3}
+                maxLength={2000}
+                placeholder="For example: How does Shakespeare present ambition in Macbeth?"
+                className="w-full resize-y rounded-[18px] border-2 border-[#DCC3F6] bg-[#FBF8FF] px-[18px] py-3.5 text-[17px] font-extrabold leading-[1.4] text-stone-900 placeholder:font-bold placeholder:text-stone-400 focus:border-[#A560E8] focus:outline-none focus:ring-4 focus:ring-[#A560E8]/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-50"
+              />
+              {question.trim().length === 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400">Or try one:</span>
+                  {EXAMPLES.map((ex) => (
+                    <button key={ex} type="button" onClick={() => setQuestion(ex)} className="min-h-[36px] rounded-full bg-[#F7F1FF] px-3 text-left text-[13px] font-extrabold text-[#7733B5] hover:bg-[#EADCFB] dark:bg-stone-800 dark:text-[#C9A0F0]">{ex}</button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* What Scholar read from the question. Each one is a menu, so a wrong guess is one tap to fix. */}
+            {question.trim().length >= 12 && (
+              <div className="ws-rise flex flex-wrap items-center gap-2">
+                <span className="mr-0.5 text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400">{kindPick || lengthPick || guessedLength ? 'Your essay:' : 'Our guess:'}</span>
+                <span className="relative">
+                  <label htmlFor="essay-kind" className="sr-only">Kind of essay</label>
+                  <select id="essay-kind" value={kind} onChange={(e) => setKindPick(e.target.value as EssayKind)} className={pick}>
+                    {ESSAY_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+                  </select>
+                  {caret}
+                </span>
+                <span className="relative">
+                  <label htmlFor="essay-length-pick" className="sr-only">Length</label>
+                  <select id="essay-length-pick" value={length} onChange={(e) => setLengthPick(Number(e.target.value))} className={pick}>
+                    {lengthOptions.map((n) => <option key={n} value={n}>{n.toLocaleString('en-US')} words</option>)}
+                  </select>
+                  {caret}
+                </span>
+                <button type="button" aria-expanded={briefOpen} onClick={() => setBriefOpen((v) => !v)} className={`${chip(false)} inline-flex items-center gap-2`}>
+                  {brief.trim() ? <><span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#58CC02] text-white">{tick}</span>Rubric added</> : briefOpen ? 'Hide the rubric box' : 'Add a rubric (optional)'}
+                </button>
               </div>
+            )}
 
-                {outOfOutlines && usage && (
-                  <div role="status" className="flex flex-col gap-3 rounded-[18px] border-2 border-[#F3D9A8] bg-[#FFF4E5] p-4 text-[15px] font-extrabold leading-snug text-[#7C2D12]">
-                    <p className="m-0">
-                      {usage.paid
-                        ? `You have built all ${usage.plansLimit} outlines for this period. ${resetDay(usage.resetsAt) ? `More arrive on ${resetDay(usage.resetsAt)}.` : 'More arrive when your plan renews.'}`
-                        : `You have used your ${usage.plansLimit} free outlines this month. ${resetDay(usage.resetsAt) ? `They come back on ${resetDay(usage.resetsAt)}. ` : ''}Pro gives you far more.`}
-                      {' '}You can still write: start with a blank draft.
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                      <button type="button" onClick={() => void startBlank('out_of_outlines')} disabled={blanking} className={`${BTN_GREEN} min-h-[52px] rounded-[16px] px-6 text-[16.5px]`}>
-                        {blanking ? <>{spin} Opening your draft…</> : 'Start with a blank draft'}
-                      </button>
-                      {!usage.paid && (
-                        <button type="button" onClick={() => onUpgrade('essay_plan_limit')} className={`${BTN_WHITE} min-h-[52px] rounded-[16px] px-5 text-[16px]`}>See Pro</button>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-                  <button type="submit" disabled={!ready || loading || outOfOutlines} className={`${BTN_GREEN} min-h-[60px] w-full whitespace-nowrap rounded-[18px] px-[26px] text-[18px] sm:w-auto`}>
-                    {theses ? 'Continue' : 'Start my essay'}
-                    {arrow}
-                  </button>
-                  {theses ? (
-                    <button type="button" onClick={() => { setEditing(false); setStep(0); }} className="min-h-[44px] text-[14.5px] font-black text-[#7733B5] underline hover:text-[#5F2594] dark:text-[#C9A0F0]">
-                      Keep the outline I have
-                    </button>
-                  ) : (
-                    <>
-                      {!outOfOutlines && (
-                        <button type="button" onClick={() => void startBlank('link')} disabled={blanking} className="min-h-[44px] text-[14.5px] font-black text-[#7733B5] underline hover:text-[#5F2594] disabled:opacity-60 dark:text-[#C9A0F0]">
-                          {blanking ? 'Opening your draft…' : 'Skip the outline: start with a blank draft'}
-                        </button>
-                      )}
-                      <button type="button" onClick={onGradeInstead} className="min-h-[44px] text-[14.5px] font-black text-[#7733B5] underline hover:text-[#5F2594] dark:text-[#C9A0F0]">
-                        I already have a draft: grade it instead
-                      </button>
-                    </>
-                  )}
-                  {usage && (
-                    <span className="text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400 sm:ml-auto">
-                      {usage.plansLeft} of {usage.plansLimit} outlines left {usage.paid ? 'this period' : 'this month'}
-                    </span>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div key={step} className="ws-rise flex flex-col gap-4">
-                {/* Where they are: back, four dots, and the question they typed. */}
-                <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setStep(step - 1)} aria-label="Back" className={iconBtn}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
-                  </button>
-                  <div role="img" aria-label={`Question ${step} of ${STEP_COUNT}`} className="flex items-center gap-1.5">
-                    {Array.from({ length: STEP_COUNT }, (_, i) => (
-                      <span key={i} className={`h-2.5 rounded-full transition-all duration-300 ${i + 1 < step ? 'w-2.5 bg-[#58CC02]' : i + 1 === step ? 'w-7 bg-[#A560E8]' : 'w-2.5 bg-[#E4D4F8] dark:bg-stone-700'}`} />
-                    ))}
-                  </div>
-                  <p className="m-0 min-w-0 flex-1 truncate text-[14px] font-extrabold text-stone-500 dark:text-stone-400">{question.trim()}</p>
-                </div>
-
-                {step === 1 && (
-                  <fieldset className="m-0 min-w-0 border-0 p-0">
-                    <legend className="sr-only">What kind of essay is it?</legend>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {KINDS.map((k) => {
-                        const on = kindPicked && kind === k;
-                        return (
-                          <button key={k} type="button" aria-pressed={on} onClick={() => { setKind(k); setKindPicked(true); setStep(2); }} className={`${opt(on)} ${k === 'Not sure' ? 'sm:col-span-2' : ''}`}>
-                            <span className="block text-[17px] font-black">{k}</span>
-                            <span className="block text-[13.5px] font-bold opacity-80">{KIND_HINT[k]}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </fieldset>
-                )}
-
-                {step === 2 && (
-                  <fieldset className="m-0 min-w-0 border-0 p-0">
-                    <legend className="sr-only">Which citation style does your course use?</legend>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      {CITE_STYLES.map((c) => {
-                        const on = citePicked && cite === c;
-                        return (
-                          <button key={c} type="button" aria-pressed={on} onClick={() => { setCite(c); setCitePicked(true); setStep(3); }} className={`${opt(on)} flex items-center justify-between gap-3`}>
-                            <span className="min-w-0">
-                              <span className="block text-[17px] font-black">{c}</span>
-                              <span className="block text-[13.5px] font-bold opacity-80">{CITE_INFO[c].where}</span>
-                            </span>
-                            <span className={`shrink-0 rounded-lg px-2.5 py-1 text-[13.5px] font-extrabold ${on ? 'bg-white/20 text-white' : 'bg-white text-[#5B2491] ring-1 ring-[#E4D4F8] dark:bg-stone-900 dark:text-[#C9A0F0] dark:ring-stone-700'}`}>{CITE_INFO[c].example}</span>
-                          </button>
-                        );
-                      })}
-                      <button type="button" aria-pressed={false} onClick={() => { setCite(null); setCitePicked(false); setStep(3); }} className={`${opt(false)} sm:col-span-2`}>
-                        <span className="block text-[17px] font-black">Not sure yet</span>
-                        <span className="block text-[13.5px] font-bold opacity-80">Skip this. You will be asked when you add your first source.</span>
-                      </button>
-                    </div>
-                  </fieldset>
-                )}
-
-                {step === 3 && (
-                  <fieldset className="m-0 flex min-w-0 flex-col gap-3.5 border-0 p-0">
-                    <legend className="sr-only">How many words does it need to be?</legend>
-                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                      {LENGTHS.map((n) => {
-                        const on = lengthPicked && length === n;
-                        return (
-                          <button key={n} type="button" aria-pressed={on} onClick={() => { setLength(n); setLengthPicked(true); setCustomLen(''); setStep(4); }} className={`${opt(on)} text-center`}>
-                            <span className="block text-[20px] font-black tabular-nums">{n.toLocaleString('en-US')}</span>
-                            <span className="block text-[13.5px] font-bold opacity-80">words</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <label htmlFor="essay-length-step" className="text-[15px] font-black text-stone-700 dark:text-stone-200">Another length</label>
-                      <input
-                        id="essay-length-step"
-                        type="text"
-                        inputMode="numeric"
-                        value={customLen}
-                        placeholder="2500"
-                        onChange={(e) => setCustomLen(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
-                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyCustomLength(); } }}
-                        className={`min-h-[48px] w-[110px] rounded-[14px] border-2 bg-[#FBF8FF] px-3 text-[16px] font-extrabold tabular-nums text-stone-900 placeholder:font-bold placeholder:text-stone-400 focus:border-[#A560E8] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#A560E8]/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-50 ${customLen && !customOk ? 'border-[#DC2626]' : 'border-[#DCC3F6]'}`}
-                      />
-                      <span className={`text-[14px] font-extrabold ${customLen && !customOk ? 'text-[#B91C1C]' : 'text-stone-600 dark:text-stone-300'}`}>
-                        {customLen && !customOk ? `between ${MIN_WORDS} and ${MAX_WORDS.toLocaleString('en-US')} words` : 'words'}
-                      </span>
-                      <button type="button" disabled={!customOk} onClick={applyCustomLength} className={`${BTN_WHITE} min-h-[48px] rounded-[14px] px-5 text-[15px] disabled:opacity-50`}>Continue</button>
-                    </div>
-                  </fieldset>
-                )}
-
-                {step === 4 && (
-                  <div className="flex flex-col gap-3.5">
-                    <label htmlFor="essay-brief" className="sr-only">Your rubric or brief</label>
+            {briefOpen && (
+              <div className="ws-rise flex flex-col gap-2">
+                <label htmlFor="essay-brief" className="text-[13.5px] font-extrabold text-stone-600 dark:text-stone-300">Paste the marking criteria or upload the file, and the outline follows what your marker asks for.</label>
                     <div
                       onDragOver={(e) => { e.preventDefault(); if (!briefDrag) setBriefDrag(true); }}
                       onDragLeave={() => setBriefDrag(false)}
@@ -585,9 +447,9 @@ export default function EssayStartPanel({
                     id="essay-brief"
                     value={brief}
                     onChange={(e) => { setBrief(e.target.value); if (!e.target.value.trim()) { setBriefFile(null); setBriefNote(null); } }}
-                    rows={5}
+                    rows={4}
                     maxLength={BRIEF_MAX_CHARS}
-                    placeholder="Paste the marking criteria or the assignment instructions, or upload the file below."
+                    placeholder="Paste the marking criteria or the assignment instructions."
                     className="w-full resize-y rounded-[14px] border-2 border-[#DCC3F6] bg-white px-3.5 py-2.5 text-[15px] font-bold leading-[1.45] text-stone-900 placeholder:text-stone-400 focus:border-[#A560E8] focus:outline-none focus:ring-4 focus:ring-[#A560E8]/20 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-50"
                   />
                       <input
@@ -624,27 +486,51 @@ export default function EssayStartPanel({
                         <p role={briefNote.warn ? 'alert' : undefined} className={`m-0 rounded-[14px] px-3.5 py-2.5 text-[13.5px] font-extrabold leading-snug ${briefNote.warn ? 'border border-[#F3D9A8] bg-[#FFF4E5] text-[#9A3412]' : 'bg-[#F3EAFF] text-[#5B2491]'}`}>{briefNote.text}</p>
                       )}
                     </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-                      <button type="submit" disabled={!ready || loading || briefReading} className={`${BTN_GREEN} min-h-[60px] w-full whitespace-nowrap rounded-[18px] px-[26px] text-[18px] sm:w-auto`}>
-                        {loading ? <>{spin} Building your outline…</> : 'Build my outline'}
-                        {!loading && arrow}
-                      </button>
-                      {/* Their answers so far; each one goes back to its question. */}
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {([[kind, 1], [cite ?? 'Style later', 2], [`${length.toLocaleString('en-US')} words`, 3]] as [string, number][]).map(([label, to]) => (
-                          <button key={to} type="button" onClick={() => setStep(to)} aria-label={`${label}: change`} className="min-h-[40px] rounded-full bg-[#F7F1FF] px-3.5 text-[13.5px] font-extrabold text-[#7733B5] hover:bg-[#EADCFB] dark:bg-stone-800 dark:text-[#C9A0F0]">{label}</button>
-                        ))}
-                      </div>
-                      {usage && (
-                        <span className="text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400 sm:ml-auto">
-                          {usage.plansLeft} of {usage.plansLimit} outlines left {usage.paid ? 'this period' : 'this month'}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
             )}
+
+            {outOfOutlines && usage && (
+              <div role="status" className="flex flex-col gap-3 rounded-[18px] border-2 border-[#F3D9A8] bg-[#FFF4E5] p-4 text-[15px] font-extrabold leading-snug text-[#7C2D12]">
+                <p className="m-0">
+                  {usage.paid
+                    ? `You have built all ${usage.plansLimit} outlines for this period. ${resetDay(usage.resetsAt) ? `More arrive on ${resetDay(usage.resetsAt)}.` : 'More arrive when your plan renews.'}`
+                    : `You have used your ${usage.plansLimit} free outlines this month. ${resetDay(usage.resetsAt) ? `They come back on ${resetDay(usage.resetsAt)}. ` : ''}Pro gives you far more.`}
+                  {' '}You can still write: start with a blank draft.
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" onClick={() => void startBlank('out_of_outlines')} disabled={blanking} className={`${BTN_GREEN} min-h-[52px] rounded-[16px] px-6 text-[16.5px]`}>
+                    {blanking ? <>{spin} Opening your draft…</> : 'Start with a blank draft'}
+                  </button>
+                  {!usage.paid && (
+                    <button type="button" onClick={() => onUpgrade('essay_plan_limit')} className={`${BTN_WHITE} min-h-[52px] rounded-[16px] px-5 text-[16px]`}>See Pro</button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+              <button type="submit" disabled={!ready || loading || briefReading || outOfOutlines} className={`${BTN_GREEN} min-h-[60px] w-full whitespace-nowrap rounded-[18px] px-[26px] text-[18px] sm:w-auto`}>
+                {loading ? <>{spin} Building your outline…</> : theses ? 'Rebuild my outline' : 'Build my outline'}
+                {!loading && arrow}
+              </button>
+              {theses ? (
+                <button type="button" onClick={() => setEditing(false)} className={link}>Keep the outline I have</button>
+              ) : (
+                <>
+                  {!outOfOutlines && (
+                    <button type="button" onClick={() => void startBlank('link')} disabled={blanking} className={link}>
+                      {blanking ? 'Opening your draft…' : 'Skip the outline: start with a blank draft'}
+                    </button>
+                  )}
+                  <button type="button" onClick={onGradeInstead} className={link}>I already have a draft: grade it instead</button>
+                </>
+              )}
+              {usage && (
+                <span className="text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400 sm:ml-auto">
+                  {usage.plansLeft} of {usage.plansLimit} outlines left {usage.paid ? 'this period' : 'this month'}
+                </span>
+              )}
+            </div>
           </form>
         </div>
       </section>
@@ -666,12 +552,12 @@ export default function EssayStartPanel({
       {loading && !theses && <Building />}
 
       {/* ── Before a plan: what happens next ── */}
-      {!theses && !loading && step === 0 && (
+      {!theses && !loading && (
         <ol className="m-0 grid list-none gap-4 p-0 sm:grid-cols-3">
           {[
-            { i: 'new-essay', t: 'Pick a thesis', b: 'Three arguments you could make. Choose one or write your own.' },
-            { i: 'outline', t: 'Write into the outline', b: 'Each paragraph comes with a note on what it should argue. The words are yours.' },
-            { i: 'grade-essay', t: 'Grade it when you finish', b: 'One click sends the draft to the essay grader.' },
+            { i: 'outline', t: 'Get your outline', b: 'A thesis and a plan for every paragraph, built from your question in seconds.' },
+            { i: 'write', t: 'Write with a coach', b: 'Each paragraph shows what it needs. Stuck? The next sentence appears in grey: press Tab to take it.' },
+            { i: 'grade-essay', t: 'Know before you hand it in', b: 'Every paragraph is checked as you finish it. Grade the finished draft with one click.' },
           ].map((s, n) => (
             <li key={s.t} className="flex flex-col gap-2 rounded-[24px] border border-[#E4D4F8] bg-white p-5 dark:border-stone-700 dark:bg-stone-900">
               <span className="flex items-center justify-between gap-3">
@@ -685,59 +571,65 @@ export default function EssayStartPanel({
         </ol>
       )}
 
-      {/* ── Choose: thesis on the left, its outline on the right ── */}
+      {/* ── The plan: one argument on the left, its outline on the right ── */}
       {theses && (
-        <div ref={resultRef} className={`grid scroll-mt-6 items-start gap-5 transition-opacity duration-300 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] ${loading ? 'opacity-60' : ''}`}>
-          <section aria-labelledby="essay-thesis" className="flex min-w-0 flex-col gap-3">
-            <h2 id="essay-thesis" className="m-0 text-[24px] font-black tracking-[-0.01em] text-stone-900 dark:text-stone-50">1. Pick the argument you want to make</h2>
-            <div role="radiogroup" aria-labelledby="essay-thesis" className="flex flex-col gap-3">
-              {theses.map((t, i) => {
-                const on = picked === i;
-                return (
-                  <button
-                    key={t.thesis}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setPicked(i)}
-                    style={{ animationDelay: `${i * 80}ms` }}
-                    className={`ws-rise flex items-start gap-3.5 rounded-[22px] border-2 p-[18px] text-left transition-all duration-200 ${
-                      on
-                        ? 'border-[#A560E8] bg-[#F7F1FF] shadow-[0_18px_34px_-22px_rgba(90,45,140,0.6)] dark:bg-[#A560E8]/15'
-                        : 'border-[#E4D4F8] bg-white hover:border-[#C9A0F0] dark:border-stone-700 dark:bg-stone-900'
-                    }`}
-                  >
-                    <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${on ? 'bg-[#A560E8] text-white' : 'border-2 border-[#C9A0F0] bg-white dark:bg-stone-900'}`}>{on && <span className="ws-tick">{tick}</span>}</span>
-                    <span className="min-w-0">
-                      <span className={`block text-[16.5px] leading-[1.4] text-stone-900 dark:text-stone-50 ${on ? 'font-black' : 'font-extrabold'}`}>{t.thesis}</span>
-                      {t.why && <span className="mt-1.5 block text-[14px] font-bold leading-[1.4] text-[#7733B5] dark:text-[#C9A0F0]">{t.why}</span>}
-                    </span>
-                  </button>
-                );
-              })}
-              <div style={{ animationDelay: `${theses.length * 80}ms` }} className={`ws-rise rounded-[22px] border-2 p-[18px] transition-colors duration-200 ${picked === OWN ? 'border-[#A560E8] bg-[#F7F1FF] dark:bg-[#A560E8]/15' : 'border-dashed border-[#C9A0F0] bg-white dark:bg-stone-900'}`}>
-                <label htmlFor="own-thesis" className="block text-[15px] font-black text-stone-900 dark:text-stone-50">Or write your own thesis</label>
+        <div ref={resultRef} className={`grid scroll-mt-6 items-start gap-5 transition-opacity duration-300 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] ${loading ? 'opacity-60' : ''}`}>
+          <section aria-labelledby="essay-thesis" className="ws-rise flex min-w-0 flex-col gap-3.5 rounded-[26px] border border-[#E4D4F8] bg-white p-5 shadow-[0_22px_50px_-34px_rgba(90,45,140,0.55)] dark:border-stone-700 dark:bg-stone-900 lg:sticky lg:top-4">
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="essay-thesis" className="m-0 text-[24px] font-black tracking-[-0.01em] text-stone-900 dark:text-stone-50">Your argument</h2>
+              {!own && theses.length > 1 && (
+                <span className="rounded-full bg-[#F3EAFF] px-3 py-1 text-[12.5px] font-black text-[#7733B5] dark:bg-[#A560E8]/20 dark:text-[#C9A0F0]">Angle {picked + 1} of {theses.length}</span>
+              )}
+            </div>
+
+            {own ? (
+              <div className="flex flex-col gap-2">
+                <label htmlFor="own-thesis" className="text-[14.5px] font-extrabold text-stone-700 dark:text-stone-200">Your own thesis: one sentence that takes a side.</label>
                 <textarea
                   id="own-thesis"
+                  autoFocus
                   value={ownThesis}
-                  onChange={(e) => { setOwnThesis(e.target.value); setPicked(OWN); }}
-                  onFocus={() => setPicked(OWN)}
-                  rows={2}
+                  onChange={(e) => setOwnThesis(e.target.value)}
+                  rows={3}
                   maxLength={400}
-                  placeholder="One sentence that takes a side."
-                  className="mt-2 w-full resize-y rounded-[14px] border-2 border-[#DCC3F6] bg-white px-3.5 py-2.5 text-[15.5px] font-bold text-stone-900 placeholder:text-stone-400 focus:border-[#A560E8] focus:outline-none focus:ring-4 focus:ring-[#A560E8]/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-50"
+                  placeholder="For example: Macbeth's ambition is his own, and the witches only give it permission."
+                  className="w-full resize-y rounded-[16px] border-2 border-[#DCC3F6] bg-[#FBF8FF] px-3.5 py-3 text-[16px] font-extrabold leading-[1.4] text-stone-900 placeholder:font-bold placeholder:text-stone-400 focus:border-[#A560E8] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#A560E8]/20 dark:border-stone-700 dark:bg-stone-800 dark:text-stone-50"
                 />
-                {picked === OWN && <p className="m-0 mt-2 text-[13.5px] font-bold text-stone-600 dark:text-stone-300">The outline on the right is the first one. Change its headings to fit your argument.</p>}
+                <p className="m-0 text-[13.5px] font-bold text-stone-600 dark:text-stone-300">The outline beside this stays. Rename its headings to fit your argument.</p>
+                <button type="button" onClick={() => setOwn(false)} className={`${link} self-start`}>Use the suggested argument instead</button>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <button type="button" disabled={loading || (!!usage && usage.plansLeft <= 0)} onClick={() => void build('more')} className={`${BTN_WHITE} min-h-[46px] rounded-[14px] px-4 text-[15px]`}>
-                {loading ? <>{spin} Thinking…</> : 'Show three different ones'}
+            ) : (
+              <div key={picked} className="ws-rise flex flex-col gap-2.5 rounded-[20px] border-2 border-[#A560E8] bg-[#F7F1FF] p-[18px] dark:bg-[#A560E8]/15">
+                <p className="m-0 text-[18px] font-black leading-[1.4] text-stone-900 dark:text-stone-50">{theses[picked]?.thesis}</p>
+                {theses[picked]?.why && (
+                  <p className="m-0 flex items-start gap-2 text-[14.5px] font-bold leading-[1.4] text-[#7733B5] dark:text-[#C9A0F0]">
+                    <img src="/icons/tip.webp" alt="" width={20} height={20} className="mt-0.5 h-5 w-5 shrink-0 object-contain" />
+                    {theses[picked].why}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!own && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                {theses.length > 1 && (
+                  <button type="button" disabled={loading} onClick={nextAngle} className={`${BTN_WHITE} min-h-[48px] rounded-[14px] px-4 text-[15px]`}>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5" /></svg>
+                    Try a different angle
+                  </button>
+                )}
+                <button type="button" onClick={() => { setOwn(true); if (!ownThesis) setOwnThesis(''); }} className={link}>Write my own</button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[#EFE5FA] pt-3 dark:border-stone-700">
+              <button type="button" disabled={loading || (!!usage && usage.plansLeft <= 0)} onClick={() => void build('more')} className={link}>
+                {loading ? 'Thinking…' : 'None of these fit? Build new ones'}
               </button>
               {usage && (
-                <span className="text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400">
+                <span className="text-[13px] font-extrabold text-stone-500 dark:text-stone-400">
                   {usage.plansLeft <= 0
-                    ? `No outlines left ${usage.paid ? 'this period' : 'this month'}. Pick one of these and start writing.`
+                    ? `No outlines left ${usage.paid ? 'this period' : 'this month'}.`
                     : `Uses 1 outline. ${usage.plansLeft} left ${usage.paid ? 'this period' : 'this month'}.`}
                 </span>
               )}
@@ -746,20 +638,20 @@ export default function EssayStartPanel({
 
           <section aria-labelledby="essay-outline" style={{ animationDelay: '120ms' }} className="ws-rise flex min-w-0 flex-col gap-3.5 rounded-[26px] border border-[#E4D4F8] bg-white p-5 shadow-[0_22px_50px_-34px_rgba(90,45,140,0.55)] dark:border-stone-700 dark:bg-stone-900">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-              <h2 id="essay-outline" className="m-0 text-[24px] font-black tracking-[-0.01em] text-stone-900 dark:text-stone-50">2. Your outline</h2>
+              <h2 id="essay-outline" className="m-0 text-[24px] font-black tracking-[-0.01em] text-stone-900 dark:text-stone-50">Your outline</h2>
               <span className="flex items-baseline gap-2 text-[14px] font-extrabold text-stone-500 dark:text-stone-400">
                 About {totalWords.toLocaleString('en-US')} words
                 <button type="button" onClick={() => setLengthOpen((v) => !v)} aria-expanded={lengthOpen} className="min-h-[44px] font-black text-[#7733B5] underline dark:text-[#C9A0F0]">{lengthOpen ? 'Done' : 'Change'}</button>
               </span>
             </div>
-            <p className="m-0 text-[14.5px] font-bold text-stone-600 dark:text-stone-300">Rename, reorder or remove anything. These become the headings in your draft.</p>
+            <p className="m-0 text-[14.5px] font-bold text-stone-600 dark:text-stone-300">Rename, reorder or remove anything. These become the headings in your draft, each with its own coach.</p>
 
             {/* Rescales the word counts in place; nothing is rebuilt and no outline is used. */}
             {lengthOpen && (
             <fieldset className="ws-rise m-0 flex min-w-0 flex-col gap-2 rounded-[16px] bg-[#FBF8FF] p-3 dark:bg-stone-800 border-0">
               <legend className="mb-2 p-0 text-[14px] font-black text-stone-700 dark:text-stone-200">New length. The word counts below adjust at once.</legend>
               <div className="flex flex-wrap items-center gap-2">
-                {LENGTHS.map((n) => (
+                {QUICK_LENGTHS.map((n) => (
                   <button key={n} type="button" aria-pressed={length === n} onClick={() => changeLength(n)} className={chip(length === n)}>{n.toLocaleString('en-US')}</button>
                 ))}
                 <label htmlFor="essay-length" className="ml-1 text-[14px] font-extrabold text-stone-600 dark:text-stone-300">or</label>
@@ -833,10 +725,10 @@ export default function EssayStartPanel({
             <img src="/icons/write.webp" alt="" width={44} height={44} className="hidden h-11 w-11 shrink-0 object-contain sm:block" />
             <div className="min-w-0 flex-1 basis-[240px]">
               <p className="m-0 truncate text-[15.5px] font-black text-stone-900 dark:text-stone-50">
-                {picked === OWN && thesisText.length < 10 ? 'Write your thesis first.' : thesisText}
+                {own && thesisText.length < 10 ? 'Write your thesis first.' : thesisText}
               </p>
               <p className="m-0 text-[13.5px] font-extrabold text-stone-500 dark:text-stone-400">
-                {sections.length} paragraphs · about {totalWords.toLocaleString('en-US')} words · you write the essay
+                {sections.length} paragraphs · about {totalWords.toLocaleString('en-US')} words · you write, Scholar coaches
               </p>
             </div>
             <button type="button" disabled={!canStart || opening} onClick={() => void start()} className={`${BTN_GREEN} min-h-[56px] w-full whitespace-nowrap rounded-[18px] px-[26px] text-[18px] sm:w-auto`}>

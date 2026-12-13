@@ -40,7 +40,7 @@ const PLAN_LIMITS = {
     lessonWordsPerMonth: 5000,
     lessonGenerationsPerMonth: 2,
     lessonMaxWordsPerGeneration: 5000,
-    aiModel: 'gpt-4.1-nano',
+    aiModel: 'gpt-5.6-luna',
     maxDocumentSize: 2 * 1024 * 1024,
     maxTotalStorage: 2 * 1024 * 1024,
     name: 'Free'

@@ -11,7 +11,8 @@ import DailyReviewTab from '../pages/DailyReviewTab';
 import CitationsPanel from './panels/CitationsPanel';
 import StudyPacksPanel from './panels/StudyPacksPanel';
 import EssayStartPanel from './panels/EssayStartPanel';
-import { SelectionHelp, WritingHelpRail } from './WritingHelp';
+import { SelectionHelp } from './WritingHelp';
+import { OutlineRail, ParagraphCoach, SourcesPanel, SuggestBar, useEssayCoach, useGhostSuggest } from './EssayCoach';
 import { CHECK_MIN_WORDS, GRADE_READY_SHARE, blankDraftTitle, clearEssayPlan, countWords, parsePlan, planToHtml, readEssayPlan, saveEssayPlan, type EssayPlan } from '../../utils/essayPlan';
 import { readPlanData, syncPlanData } from '../write/editorExtras';
 import GamesPanel from './panels/GamesPanel';
@@ -2681,6 +2682,13 @@ function DocumentEditorView({
   // grade, which marks it as a finished essay. Offer the paragraph check first.
   const [gradeGuard, setGradeGuard] = useState<{ words: number; target: number } | null>(null);
   const [checkSignal, setCheckSignal] = useState<{ n: number; large: boolean }>({ n: 0, large: true });
+  // The coach card, the grey next-sentence text and the paragraph checks are
+  // for a draft that is being written. They step back once it has been graded.
+  const writerLive = !analyzerResult && !analyzerLoading && editorMode === 'draft';
+  const coach = useEssayCoach({ editor: helpEditor, plan: essayPlan, docId, enabled: writerLive });
+  const suggest = useGhostSuggest({ editor: helpEditor, plan: essayPlan, enabled: writerLive });
+  /** The sentence the sources panel is open for, or null when it is closed. */
+  const [sourcesFor, setSourcesFor] = useState<string | null>(null);
   const outlineDetailsRef = useRef<HTMLDetailsElement | null>(null);
   const requestGrade = useCallback(() => {
     if (essayPlan && helpEditor && !analyzerResult) {
@@ -2899,7 +2907,11 @@ function DocumentEditorView({
         />
       )}
       {!(editorMode === 'report' && analyzerResult) && (
-        <SelectionHelp editor={helpEditor} plan={essayPlan} onUpgrade={onUpgrade} />
+        <SelectionHelp editor={helpEditor} plan={essayPlan} onUpgrade={onUpgrade} paid={suggest.paid} onFindSource={setSourcesFor} />
+      )}
+      {coach && <ParagraphCoach coach={coach} onUpgrade={onUpgrade} onFindSources={setSourcesFor} />}
+      {sourcesFor != null && helpEditor && (
+        <SourcesPanel editor={helpEditor} plan={essayPlan} claim={sourcesFor} onClose={() => setSourcesFor(null)} />
       )}
       {gradeGuard && (
         <div className="fixed inset-0 z-[230] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="grade-guard-title" style={{ fontFamily: '"Nunito", system-ui, sans-serif' }}>
@@ -2929,16 +2941,17 @@ function DocumentEditorView({
       {/* Small screens have no side rail, so the outline opens above the draft instead. */}
       {showWritingRail && essayPlan && !(editorMode === 'report' && analyzerResult) && (
         <details ref={outlineDetailsRef} className="lg:hidden mb-3 rounded-3xl border-2 border-b-4 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 overflow-hidden">
-          <summary className="flex min-h-[52px] cursor-pointer items-center px-4 text-[15px] font-black text-[#7733B5] dark:text-[#C9A0F0]" style={{ fontFamily: '"Nunito", system-ui, sans-serif' }}>Your outline and writing help</summary>
+          <summary className="flex min-h-[52px] cursor-pointer items-center px-4 text-[15px] font-black text-[#7733B5] dark:text-[#C9A0F0]" style={{ fontFamily: '"Nunito", system-ui, sans-serif' }}>Your outline and progress</summary>
           <div className="flex max-h-[70vh] flex-col border-t border-stone-200 dark:border-stone-700">
-            <WritingHelpRail
-              editor={helpEditor}
-              plan={essayPlan}
-              onGrade={requestGrade}
-              checkSignal={checkSignal.large ? 0 : checkSignal.n}
-              onUpgrade={onUpgrade}
-              onRemovePlan={() => { planRemovedRef.current = true; clearEssayPlan(docId); setEssayPlan(null); }}
-            />
+            {coach && (
+              <OutlineRail
+                coach={coach}
+                onGrade={requestGrade}
+                checkSignal={checkSignal.large ? 0 : checkSignal.n}
+                onUpgrade={onUpgrade}
+                onRemovePlan={() => { planRemovedRef.current = true; clearEssayPlan(docId); setEssayPlan(null); }}
+              />
+            )}
           </div>
         </details>
       )}
@@ -2949,6 +2962,7 @@ function DocumentEditorView({
             (Re-analyze / analyses-left / autosave) actually sticks
             while you scroll a long draft. Same trick the app root
             uses. */}
+        <div className="min-w-0">
         <div className="rounded-3xl border-2 border-b-4 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 overflow-clip min-w-0">
         <WriteEditor
           key={docId}
@@ -3083,6 +3097,8 @@ function DocumentEditorView({
           }
         />
         </div>
+        {writerLive && <SuggestBar suggest={suggest} onUpgrade={onUpgrade} />}
+        </div>
 
         {/* Analyzer side panel — visible on lg+ when an analysis
             is loading / loaded / errored. Fixed `h-` (not max-h)
@@ -3115,14 +3131,15 @@ function DocumentEditorView({
 
         {showWritingRail && essayPlan && (
           <aside aria-label="Your outline" className="hidden lg:flex flex-col rounded-3xl border-2 border-b-4 border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 overflow-hidden self-start sticky top-4 h-[calc(100dvh-2rem)]">
-            <WritingHelpRail
-              editor={helpEditor}
-              plan={essayPlan}
-              onGrade={requestGrade}
-              checkSignal={checkSignal.large ? checkSignal.n : 0}
-              onUpgrade={onUpgrade}
-              onRemovePlan={() => { planRemovedRef.current = true; clearEssayPlan(docId); setEssayPlan(null); }}
-            />
+            {coach && (
+              <OutlineRail
+                coach={coach}
+                onGrade={requestGrade}
+                checkSignal={checkSignal.large ? checkSignal.n : 0}
+                onUpgrade={onUpgrade}
+                onRemovePlan={() => { planRemovedRef.current = true; clearEssayPlan(docId); setEssayPlan(null); }}
+              />
+            )}
           </aside>
         )}
 
@@ -4125,12 +4142,14 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
   const handleStartEssay = useCallback(async (plan: EssayPlan & { title: string }): Promise<boolean> => {
     analyzeOnOpenRef.current = false;
     setShowAnalyzeNudge(false);
-    const stored: EssayPlan = { question: plan.question, thesis: plan.thesis, sections: plan.sections, wordTarget: plan.wordTarget };
+    // The rubric rides along (trimmed) so the grade estimate can be judged against it.
+    const stored: EssayPlan = { question: plan.question, thesis: plan.thesis, sections: plan.sections, wordTarget: plan.wordTarget, ...(plan.brief ? { brief: plan.brief.slice(0, 3000) } : {}) };
     const html = planToHtml(plan.sections, stored);
     const text = plan.sections.map((s) => s.heading).join('\n');
     const id = await createNewDoc({ title: plan.title, html, text });
     if (!id) return false;
     saveEssayPlan(id, stored);
+    trackEvent('writer_draft_started', { words: plan.wordTarget, from: 'outline' });
     setOpenDocId(id);
     setOpenDoc({
       id, title: plan.title, originalFilename: '', fileType: '', fileSize: 0,
@@ -4385,7 +4404,9 @@ export default function DocumentsPage({ initialDocumentId, onNavigate, onLogout,
       const sourceHtml = html.trim()
         ? html
         : text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
-      await exportHtmlAsDocx(sourceHtml, title, fontCss, sizeKey);
+      // The same line spacing the editor shows (1.5 unless the student changed it).
+      const spacing = ({ '1': 1.2, '1.5': 1.6, '2': 2 } as Record<string, number>)[readLS('writescholar_editor_linespacing', '1.5')] ?? 1.6;
+      await exportHtmlAsDocx(sourceHtml, title, fontCss, sizeKey, spacing);
     } catch (e) {
       console.error('[Documents] download error', e);
       setError('Could not download that document.');

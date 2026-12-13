@@ -175,10 +175,13 @@ function cssFontToDocx(css: string): string {
     case '"Times New Roman", Times, serif': return 'Times New Roman';
     case 'Arial, Helvetica, sans-serif': return 'Arial';
     case '"Nunito", system-ui, sans-serif': return 'Nunito';
-    case 'ui-monospace, SFMono-Regular, Menlo, monospace': return 'Consolas';
+    // Courier New and Arial are on every Mac, Windows PC and in Google Docs.
+    // Consolas and Calibri only come with Microsoft Office, so a file opened
+    // in Pages or Docs without them fell back to whatever the app chose.
+    case 'ui-monospace, SFMono-Regular, Menlo, monospace': return 'Courier New';
     // The editor's default (Nunito) is not on most computers, so Word
-    // files use a clean sans every copy of Word has.
-    default: return 'Calibri';
+    // files use the plain sans every computer has.
+    default: return 'Arial';
   }
 }
 function sizeKeyToHalfPt(key: string): number {
@@ -252,6 +255,9 @@ async function imageRunFromSrc(src: string, wanted?: string | null): Promise<Ima
   return new ImageRun({ data: bytes, type: type as any, transformation: { width: Math.round(dims.w * scale), height: Math.round(dims.h * scale) } });
 }
 
+/** How much larger than body text each heading level is, on screen and in Word. */
+const HEADING_SCALE = { h1: 1.75, h2: 1.3, h3: 1.1 } as const;
+
 // Single source of truth for the .docx document settings. BOTH the
 // in-editor export and the document-card "Download" go through this
 // so a Word file is never the lib's Times-New-Roman / bold-italic
@@ -264,15 +270,15 @@ function buildDocxDocument(children: (Paragraph | DocxTable)[]) {
     styles: {
       default: {
         document: {
-          // bold/italics explicitly false so the document baseline can
-          // never inherit the lib's Strong/Heading defaults — body text
-          // is hard-normal unless a run opts in.
-          run: { font: EXPORT_FONT, size: B, bold: false, italics: false },
+          // Nothing is written for "not bold" or "not italic": the baseline
+          // has neither, and some readers (Quick Look, older importers)
+          // treat a <w:i w:val="false"/> tag as italic just for being there.
+          run: { font: EXPORT_FONT, size: B },
           paragraph: { spacing: { line: EXPORT_LINE, after: 160 } },
         },
-        heading1: { run: { font: EXPORT_FONT, size: Math.round(B * 1.9), bold: true, italics: false, color: '1A1A1A' }, paragraph: { spacing: { before: 240, after: 100 } } },
-        heading2: { run: { font: EXPORT_FONT, size: Math.round(B * 1.5), bold: true, italics: false, color: '1A1A1A' }, paragraph: { spacing: { before: 220, after: 90 } } },
-        heading3: { run: { font: EXPORT_FONT, size: Math.round(B * 1.22), bold: true, italics: false, color: '1A1A1A' }, paragraph: { spacing: { before: 200, after: 80 } } },
+        heading1: { run: { font: EXPORT_FONT, size: Math.round(B * HEADING_SCALE.h1), bold: true, color: '1A1A1A' }, paragraph: { spacing: { before: 240, after: 100 } } },
+        heading2: { run: { font: EXPORT_FONT, size: Math.round(B * HEADING_SCALE.h2), bold: true, color: '1A1A1A' }, paragraph: { spacing: { before: 220, after: 90 } } },
+        heading3: { run: { font: EXPORT_FONT, size: Math.round(B * HEADING_SCALE.h3), bold: true, color: '1A1A1A' }, paragraph: { spacing: { before: 200, after: 80 } } },
       },
     },
     numbering: {
@@ -288,7 +294,7 @@ function buildDocxDocument(children: (Paragraph | DocxTable)[]) {
 // Word file WITHOUT mounting the editor. Reuses EXPORT_FONT/SIZE.
 function inlineRunsFromHtml(
   node: Node,
-  ctx: { bold?: boolean; italics?: boolean; underline?: boolean; strike?: boolean; sup?: boolean; sub?: boolean; href?: string; color?: string; shade?: string },
+  ctx: { bold?: boolean; italics?: boolean; underline?: boolean; strike?: boolean; sup?: boolean; sub?: boolean; href?: string; color?: string; shade?: string; size?: number },
 ): (TextRun | ExternalHyperlink)[] {
   const out: (TextRun | ExternalHyperlink)[] = [];
   node.childNodes.forEach((child) => {
@@ -298,13 +304,16 @@ function inlineRunsFromHtml(
       const run = new TextRun({
         text,
         font: EXPORT_FONT,
-        size: EXPORT_SIZE,
-        bold: !!ctx.bold,
-        italics: !!ctx.italics,
+        size: ctx.size ?? EXPORT_SIZE,
+        // Only ever switched ON. Writing "false" for each one is what made
+        // some readers show plain text as italic, and it also cancelled the
+        // bold of a heading's own style.
+        bold: ctx.bold ? true : undefined,
+        italics: ctx.italics ? true : undefined,
         underline: ctx.underline || ctx.href ? {} : undefined,
-        strike: !!ctx.strike,
-        superScript: !!ctx.sup,
-        subScript: !!ctx.sub,
+        strike: ctx.strike ? true : undefined,
+        superScript: ctx.sup ? true : undefined,
+        subScript: ctx.sub ? true : undefined,
         color: ctx.href ? '1155CC' : ctx.color,
         shading: ctx.shade ? { type: ShadingType.CLEAR, fill: ctx.shade, color: 'auto' } : undefined,
       });
@@ -314,7 +323,7 @@ function inlineRunsFromHtml(
     if (child.nodeType !== 1 /* element */) return;
     const el = child as HTMLElement;
     const tag = el.tagName.toLowerCase();
-    if (tag === 'br') { out.push(new TextRun({ break: 1, font: EXPORT_FONT, size: EXPORT_SIZE })); return; }
+    if (tag === 'br') { out.push(new TextRun({ break: 1, font: EXPORT_FONT, size: ctx.size ?? EXPORT_SIZE })); return; }
     const next = { ...ctx };
     // Tag implies bold/italic …
     if (tag === 'strong' || tag === 'b') next.bold = true;
@@ -351,7 +360,7 @@ function inlineRunsFromHtml(
     }
     out.push(...inlineRunsFromHtml(el, next));
   });
-  return out.length ? out : [new TextRun({ text: '', font: EXPORT_FONT, size: EXPORT_SIZE })];
+  return out.length ? out : [new TextRun({ text: '', font: EXPORT_FONT, size: ctx.size ?? EXPORT_SIZE })];
 }
 
 async function htmlToDocxChildren(html: string): Promise<(Paragraph | DocxTable)[]> {
@@ -380,7 +389,9 @@ async function htmlToDocxChildren(html: string): Promise<(Paragraph | DocxTable)
         heading: tag === 'h1' ? HeadingLevel.HEADING_1 : tag === 'h2' ? HeadingLevel.HEADING_2 : HeadingLevel.HEADING_3,
         spacing: { before: 240, after: 100 },
         alignment: alignOf(el),
-        children: inlineRunsFromHtml(el, {}),
+        // A heading's runs carry its size and weight themselves, because
+        // Google Docs and Pages do not always apply the heading style.
+        children: inlineRunsFromHtml(el, { bold: true, size: Math.round(EXPORT_SIZE * HEADING_SCALE[tag as 'h1' | 'h2' | 'h3']) }),
       }));
     } else if (tag === 'ul' || tag === 'ol') {
       const ordered = tag === 'ol';

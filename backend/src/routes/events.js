@@ -65,6 +65,15 @@ const ALLOWED_EVENTS = new Set([
   // and clicked an unlock button (props.source says which one).
   'lock_viewed',
   'upgrade_clicked',
+  // Essay writer (2026-12-13): outline built, draft opened, a paragraph
+  // written, a paragraph checked, a suggestion taken, a real source cited.
+  'writer_outline_built',
+  'writer_draft_started',
+  'writer_paragraph_written',
+  'writer_paragraph_checked',
+  'writer_suggestion_accepted',
+  'writer_source_cited',
+  'writer_estimate',
   // Written by the server from Stripe webhooks: what actually happened.
   'trial_started',
   'trial_canceled',

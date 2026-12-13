@@ -13,7 +13,7 @@ const subscriptionService = require('./subscriptionService');
  *    `response_format: json_object` for clean, fence-free, parseable output.
  */
 function buildChatParams(model, messages, maxTokens, reasoningEffort = null, temperature = 0.3, extra = {}) {
-  const isReasoning = /^(gpt-5|o[0-9])/i.test(model);
+  const isReasoning = /^(gpt-[5-9]|o[0-9])/i.test(model);
   if (isReasoning) {
     const params = {
       model,
@@ -37,6 +37,8 @@ function buildChatParams(model, messages, maxTokens, reasoningEffort = null, tem
 }
 
 const STUDY_PACK_MODEL = 'gpt-5.6-luna';
+/** Everything that is not a study pack or an essay grade. gpt-4.1-nano was retired by OpenAI in 2026; nothing names a 4.1 model any more. */
+const STANDARD_MODEL = 'gpt-6-luna';
 
 function studyPackAi() {
   return {
@@ -247,10 +249,16 @@ class AIAnalysisService {
         return await this.mockCitationSearch(researchTopic, citationStyle, numberOfCitations);
       }
 
+      // Sources come from Crossref's index of published work, never from the
+      // model's memory: a model asked to list sources invents some of them.
+      // The model writes the search, chooses which real records fit, and
+      // formats them. Each result is then checked against its record.
+      return await this.searchRealCitations(researchTopic, citationStyle, numberOfCitations, minYear, yearRange);
+      // eslint-disable-next-line no-unreachable
       const searchPrompt = this.getCitationSearchPrompt(researchTopic, citationStyle, numberOfCitations, minYear, yearRange);
       
       // Use specified model for citation search
-      const selectedModel = process.env.OPENAI_STANDARD_MODEL || 'gpt-4.1-mini';
+      const selectedModel = process.env.OPENAI_STANDARD_MODEL || STANDARD_MODEL;
       const maxTokens = 4000;
 
       const completion = await this.openai.chat.completions.create({
@@ -291,6 +299,107 @@ class AIAnalysisService {
       console.error('Citation Search Error:', error);
       throw new Error(`Citation search failed: ${error.message}`);
     }
+  }
+
+  /**
+   * Citation Finder on real sources. Returns the same shape the old,
+   * model-only search did, so the pages that show and store results are
+   * unchanged. Every citation is a Crossref record with a DOI.
+   */
+  async searchRealCitations(researchTopic, citationStyle = 'APA', numberOfCitations = 10, minYear = null, yearRange = 'all') {
+    const { searchSources } = require('./sourceSearchService');
+    const topic = String(researchTopic || '').trim().slice(0, 1200);
+    const want = Math.min(15, Math.max(1, Math.round(Number(numberOfCitations) || 10)));
+    const year = Number(minYear) > 1800 ? Number(minYear) : null;
+    const queries = await this.sourceQueries({ claim: '', question: topic });
+    const candidates = await searchSources(queries, { limit: 30, minYear: year });
+    const kept = await this.pickSources({ claim: '', question: topic, candidates, limit: want });
+    const esc = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    /** Model output is shown as HTML, so everything is escaped and only italics come back. */
+    const safeHtml = (t) => esc(t).replace(/&lt;(\/?)i&gt;/gi, '<$1i>').replace(/&amp;(amp|lt|gt|quot|#39);/g, '&$1;');
+    const initials = (given) => String(given || '').split(/[\s.-]+/).filter(Boolean).map((p) => `${p[0].toUpperCase()}.`).join(' ');
+    /** A plain reference built here from the record, used when the model's version fails its check. */
+    const plain = (c) => {
+      const names = c.authors.map((a) => (a.given ? `${a.family}, ${initials(a.given)}` : a.family));
+      const who = names.length > 2 ? `${names.slice(0, -1).join(', ')}, & ${names[names.length - 1]}` : names.join(' & ');
+      const where = c.kind === 'book'
+        ? `${c.publisher}.`
+        : `<i>${esc(c.container)}</i>${c.volume ? `, ${esc(c.volume)}` : ''}${c.issue ? `(${esc(c.issue)})` : ''}${c.pages ? `, ${esc(c.pages)}` : ''}.`;
+      return `${esc(who)} (${c.year}). ${c.kind === 'book' ? `<i>${esc(c.title)}</i>` : esc(c.title)}. ${where} ${c.url}`;
+    };
+    const plainInText = (c) => {
+      const f = c.authors.map((a) => a.family);
+      return `(${f.length === 1 ? f[0] : f.length === 2 ? `${f[0]} & ${f[1]}` : `${f[0]} et al.`}, ${c.year})`;
+    };
+
+    let written = [];
+    if (kept.length > 0) {
+      try {
+        const model = process.env.OPENAI_STANDARD_MODEL || STANDARD_MODEL;
+        const isReasoning = /^(gpt-[5-9]|o[0-9])/i.test(model);
+        const records = kept.map((c, i) => ({
+          n: i + 1, type: c.kind === 'book' ? 'book' : 'journal article', authors: c.authors, year: c.year, title: c.title,
+          journal: c.container || undefined, volume: c.volume || undefined, issue: c.issue || undefined, pages: c.pages || undefined,
+          publisher: c.kind === 'book' ? c.publisher : undefined, doi_url: c.url, abstract: c.abstract || undefined,
+        }));
+        const completion = await this.openai.chat.completions.create(
+          buildChatParams(model, [
+            { role: 'system', content: `You format reference-list entries for a student. Output only valid JSON.
+
+For each numbered record, return:
+- "n": the record's number.
+- "citation": the full reference in ${citationStyle} style, built ONLY from the record's fields. Do not add, correct or guess any author, year, title, journal, volume, page or publisher. Leave out a part the record does not give. Put the title or journal that the style italicises inside <i></i> tags. End with the DOI link exactly as given.
+- "in_text_citation": how the work is cited in the text in ${citationStyle} style (for a numbered style, use the record's number in the style's brackets).
+- "relevance": one sentence, addressed to the student as "you", on how this work could help with their topic. Judge only from the title, the journal and the abstract if there is one. Never state a finding, number or argument that is not in the abstract. With no abstract, say what the title shows the work is about.
+- "key_points": up to 3 short points taken from the abstract. With no abstract, an empty list.
+
+Return exactly: {"citations":[{"n":1,"citation":"...","in_text_citation":"...","relevance":"...","key_points":[]}]}` },
+            { role: 'user', content: `THE STUDENT'S TOPIC:\n${topic}\n\nRECORDS:\n${JSON.stringify(records)}` },
+          ], isReasoning ? 9000 : 3500, isReasoning ? 'low' : null, 0.1, { json: true })
+        );
+        const parsed = this._parseJsonObject(completionMessageText(completion), 'searchRealCitations');
+        written = Array.isArray(parsed.citations) ? parsed.citations : [];
+      } catch (err) {
+        console.error('citation formatting failed, using plain references:', err?.message || err);
+      }
+    }
+    const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const numbered = /^(ieee|vancouver)$/i.test(String(citationStyle));
+    const citations = kept.map((c, i) => {
+      const w = written.find((x) => Number(x && x.n) === i + 1) || {};
+      const text = clean(w.citation, 900);
+      const low = text.toLowerCase();
+      // The model's reference is used only if it still names this record's first author, year and title.
+      const faithful = text && low.includes(c.authors[0].family.toLowerCase()) && low.includes(c.year) && low.includes(c.title.toLowerCase().slice(0, 24));
+      const inText = clean(w.in_text_citation, 80);
+      return {
+        citation: faithful ? safeHtml(text) : plain(c),
+        type: c.kind === 'book' ? 'book' : 'journal_article',
+        relevance: esc(clean(w.relevance, 320)) || 'Check the abstract to see how it fits your argument.',
+        key_points: c.abstract ? (Array.isArray(w.key_points) ? w.key_points : []).map((k) => esc(clean(k, 160))).filter(Boolean).slice(0, 3) : [],
+        // No ready-made sentence: that would put words in the source's mouth.
+        ready_to_use_sentence: '',
+        in_text_citation: inText && (numbered ? /^[[(]\d+[\])]$/.test(inText) : inText.includes(c.year) || (/^MLA$/i.test(citationStyle) && inText.toLowerCase().includes(c.authors[0].family.toLowerCase()))) ? esc(inText) : numbered ? `[${i + 1}]` : plainInText(c),
+        year: c.year,
+        accessibility: 'Verified DOI',
+        doi: c.doi,
+        url: c.url,
+      };
+    });
+    return {
+      success: true,
+      searchType: 'citation_search',
+      researchTopic,
+      citations,
+      searchStrategies: [],
+      keywords: queries,
+      citationStyle,
+      yearRange,
+      minYear,
+      timestamp: new Date().toISOString(),
+      model: 'crossref',
+      source: 'crossref',
+    };
   }
 
   /**
@@ -4052,7 +4161,7 @@ IMPORTANT REQUIREMENTS:
       return text;
     }
 
-    const selectedModel = 'gpt-4.1-nano'; // All plans use nano (premium keeps mini only for AI essay analysis)
+    const selectedModel = STANDARD_MODEL;
     const maxTokens = 8000;
 
     const intensityInstructions = {
@@ -4159,18 +4268,12 @@ INTENSITY LEVEL: ${intensityInstructions[intensity] || intensityInstructions.med
 ════════════════════════════════════════`;
 
     try {
-      const completion = await this.openai.chat.completions.create({
-        model: selectedModel,
-        messages: [
+      const completion = await this.openai.chat.completions.create(
+        buildChatParams(selectedModel, [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `Rewrite the following text according to all instructions above:\n\n${text}` }
-        ],
-        max_tokens: maxTokens,
-        temperature: 0.82,
-        top_p: 0.92,
-        frequency_penalty: 0.45,
-        presence_penalty: 0.15,
-      });
+        ], /^(gpt-[5-9]|o[0-9])/i.test(selectedModel) ? maxTokens + 4000 : maxTokens, 'low', 0.82, { json: false })
+      );
 
       let result = completion.choices[0]?.message?.content;
       if (!result) {
@@ -4206,7 +4309,7 @@ INTENSITY LEVEL: ${intensityInstructions[intensity] || intensityInstructions.med
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = 'gpt-4.1-nano'; // All plans use nano (premium keeps mini only for AI essay analysis)
+    const selectedModel = STANDARD_MODEL;
 
     const lengthInstructions = {
       short: 'Create a very concise summary (3-5 key points or 50-100 words).',
@@ -4245,15 +4348,13 @@ IMPORTANT:
 - Do NOT use markdown formatting: no asterisks for bold (** or *), no underscores for emphasis. Output plain text only.`;
 
     try {
-      const completion = await this.openai.chat.completions.create({
-        model: selectedModel,
-        messages: [
+      // Plain text out, so no JSON mode. A reasoning model needs room to think before it writes.
+      const completion = await this.openai.chat.completions.create(
+        buildChatParams(selectedModel, [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `Summarize the following text:\n\n${text}` }
-        ],
-        max_tokens: 2000,
-        temperature: 0.3,
-      });
+        ], /^(gpt-[5-9]|o[0-9])/i.test(selectedModel) ? 6000 : 2000, 'low', 0.3, { json: false })
+      );
 
       let summary = completion.choices[0]?.message?.content;
       if (!summary) {
@@ -4296,8 +4397,8 @@ IMPORTANT:
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const maxTokens = reasoningEffort ? 14000 : 8000;
 
     const difficultyInstructions = {
@@ -4416,8 +4517,8 @@ DO NOT include any text outside the JSON object.`;
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const maxTokens = reasoningEffort ? 8000 : 3000;
 
     const systemPrompt = `You are an expert study-aid creator. Generate exactly ${cardCount} flashcards from the provided text.
@@ -4489,8 +4590,8 @@ DO NOT include any text outside the JSON object.`;
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const maxTokens = reasoningEffort ? 6000 : 2000;
 
     const systemPrompt = `You are an expert crossword puzzle creator for educational content. Extract exactly ${wordCount} key terms from the provided text and create clues for them.
@@ -4715,8 +4816,8 @@ DO NOT include any text outside the JSON object.`;
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const maxTokens = reasoningEffort ? 8000 : 3000;
 
     const systemPrompt = `You are a quiz question generator for a fast-paced arcade-style reflex game.
@@ -4807,8 +4908,8 @@ DO NOT include any text outside the JSON object.`;
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const maxTokens = reasoningEffort ? 8000 : 3000;
 
     const systemPrompt = `You are generating questions for a falling-block study game called Word Tower. The player must catch correct answers and dodge wrong ones.
@@ -4968,8 +5069,8 @@ DO NOT include any text outside the JSON object.`;
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const maxTokens = reasoningEffort ? 10000 : 3000;
 
     const systemPrompt = `You are generating questions for a 60-second fill-in-the-blank study game called Word Blitz. Players read a sentence with one word missing and tap the correct answer from 4 choices.
@@ -5125,7 +5226,7 @@ DO NOT include any text outside the JSON object.`;
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = 'gpt-4.1-nano'; // All plans use nano (premium keeps mini only for AI essay analysis)
+    const selectedModel = STANDARD_MODEL;
 
     // Use only the first 10,000 words for AI processing
     const words = text.trim().split(/\s+/);
@@ -5254,9 +5355,9 @@ Rules:
       // Generate all 3 lessons in parallel
       console.log('Generating 3 lesson styles in parallel...');
       const [visualResult, stepByStepResult, storyResult] = await Promise.all([
-        this.generateSingleLesson(prompts.visual, userMessages.visual, selectedModel, 'visual'),
-        this.generateSingleLesson(prompts.stepByStep, userMessages.stepByStep, selectedModel, 'stepByStep'),
-        this.generateSingleLesson(prompts.story, userMessages.story, selectedModel, 'story')
+        this.generateSingleLesson(prompts.visual, userMessages.visual, selectedModel, 'visual', 'low'),
+        this.generateSingleLesson(prompts.stepByStep, userMessages.stepByStep, selectedModel, 'stepByStep', 'low'),
+        this.generateSingleLesson(prompts.story, userMessages.story, selectedModel, 'story', 'low')
       ]);
 
       // Generate quiz bank once (shared across all styles)
@@ -5436,8 +5537,8 @@ Rules:
       throw new Error('OpenAI API key not configured');
     }
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const words = text.trim().split(/\s+/);
     const first10kWords = words.slice(0, 10000).join(' ');
     const wordCount = Math.min(words.length, 10000);
@@ -5535,8 +5636,8 @@ Rules:
     const cleanTopic = String(topic || '').trim();
     if (!cleanTopic) throw new Error('A topic is required to generate study notes');
 
-    const selectedModel = ai?.model || 'gpt-4.1-nano';
-    const reasoningEffort = ai?.reasoningEffort || null;
+    const selectedModel = ai?.model || STANDARD_MODEL;
+    const reasoningEffort = ai?.reasoningEffort || 'low';
     const maxTokens = reasoningEffort ? 6000 : 2500;
 
     const systemPrompt = `You are an expert tutor and study-notes writer. Given a topic a student wants to learn, write clear, comprehensive, and factually accurate study notes that fully cover the topic at an introductory-to-intermediate level.
@@ -5704,8 +5805,8 @@ Write ONLY the study notes themselves. Do not add a preamble, a title line like 
       throw new Error('Highlighted text is required');
     }
 
-    const model = process.env.OPENAI_STANDARD_MODEL || 'gpt-4.1-mini';
-    const isReasoning = /^(gpt-5|o[0-9])/i.test(model);
+    const model = process.env.OPENAI_STANDARD_MODEL || STANDARD_MODEL;
+    const isReasoning = /^(gpt-[5-9]|o[0-9])/i.test(model);
     const ctxChars = 1400;
     const start = Math.max(0, Number(startIndex) || 0);
     const end = Math.min(fullDocument.length, Number(endIndex) || 0);
@@ -5803,8 +5904,8 @@ Output JSON only: {"replacement":"..."}`;
     if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your_openai_api_key_here') {
       throw new Error('OpenAI API key not configured');
     }
-    const model = process.env.OPENAI_STANDARD_MODEL || 'gpt-4.1-mini';
-    const isReasoning = /^(gpt-5|o[0-9])/i.test(model);
+    const model = process.env.OPENAI_STANDARD_MODEL || STANDARD_MODEL;
+    const isReasoning = /^(gpt-[5-9]|o[0-9])/i.test(model);
     const words = Math.min(10000, Math.max(300, Math.round(Number(wordTarget) || 1500)));
     const bodyCount = words <= 800 ? 2 : words <= 1800 ? 3 : words <= 3000 ? 4 : words <= 4500 ? 5 : words <= 7000 ? 6 : 7;
 
@@ -5879,8 +5980,8 @@ ${String(brief || '').trim().slice(0, BRIEF_MAX_CHARS) || '(none given)'}`;
     if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your_openai_api_key_here') {
       throw new Error('OpenAI API key not configured');
     }
-    const model = process.env.OPENAI_STANDARD_MODEL || 'gpt-4.1-mini';
-    const isReasoning = /^(gpt-5|o[0-9])/i.test(model);
+    const model = process.env.OPENAI_STANDARD_MODEL || STANDARD_MODEL;
+    const isReasoning = /^(gpt-[5-9]|o[0-9])/i.test(model);
     const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
     const frame = `ESSAY QUESTION: ${clean(question, 1500) || '(not given)'}
 STUDENT'S THESIS: ${clean(thesis, 500) || '(not given)'}`;
@@ -6030,6 +6131,102 @@ ${paragraph}`;
       return { verdict, summary, working: clean(parsed.working, 320), fixes };
     }
 
+    if (kind === 'estimate') {
+      const draft = clean(selection, 60000);
+      if (!draft) throw new Error('Write the essay first, then ask for an estimate.');
+      const systemPrompt = `You are an experienced university marker giving a student a rough idea of where a nearly finished draft sits. Output only valid JSON.
+
+You are not grading it. Give a RANGE of two neighbouring grades the draft would most likely fall between if it were handed in as it is. Use letter grades with plus and minus (A, A-, B+, B, B-, C+, C, C-, D, F). "low" and "high" must be next to each other or one step apart, and "low" is the lower one. Be honest: do not flatter.
+
+If the student pasted a rubric, judge against it. Otherwise judge argument, evidence, analysis, structure and clarity for the question asked.
+
+Return:
+- "low" and "high": the two ends of the range.
+- "holding": one sentence, addressed to the student as "you", naming the single thing holding the grade down most.
+- "lift": one sentence saying what to do about it before handing in.
+
+Do not rewrite anything. Do not invent sources or quotations. No semicolons, no em dashes.
+
+Return exactly: {"low":"B-","high":"B","holding":"...","lift":"..."}`;
+      const userPrompt = `${frame}
+
+RUBRIC OR BRIEF (if any):
+${clean(context, 8000) || '(none given)'}
+
+THE DRAFT:
+${draft}`;
+      const completion = await this.openai.chat.completions.create(
+        buildChatParams(model, [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }], isReasoning ? 3500 : 400, isReasoning ? 'low' : null, 0.2, { json: true })
+      );
+      const parsed = this._parseJsonObject(completionMessageText(completion), 'generateWritingHelp:estimate');
+      const SCALE = ['F', 'D', 'C-', 'C', 'C+', 'B-', 'B', 'B+', 'A-', 'A'];
+      const at = (v) => SCALE.indexOf(String(v || '').trim().toUpperCase().replace('−', '-'));
+      let lo = at(parsed.low);
+      let hi = at(parsed.high);
+      if (lo === -1 && hi === -1) throw new Error('No estimate came back. Try again.');
+      if (lo === -1) lo = Math.max(0, hi - 1);
+      if (hi === -1) hi = Math.min(SCALE.length - 1, lo + 1);
+      if (lo > hi) [lo, hi] = [hi, lo];
+      // Always a range, never a single grade, and never wider than two steps.
+      if (hi === lo) { if (lo > 0) lo -= 1; else hi += 1; }
+      if (hi - lo > 2) lo = hi - 2;
+      return { low: SCALE[lo], high: SCALE[hi], holding: clean(parsed.holding, 280), lift: clean(parsed.lift, 280) };
+    }
+
+    if (kind === 'continue' || kind === 'counter' || kind === 'expand') {
+      const text = clean(selection, 1800);
+      if (!text) throw new Error('Select the sentence you want help with first.');
+      const task = kind === 'continue'
+        ? `Write the ONE sentence that should come next after the passage. It must follow from the student's last sentence: explain the point just made, or link it to the thesis. One sentence only.`
+        : kind === 'counter'
+          ? `Write ONE sentence that raises the strongest fair objection to the claim in the passage, starting in a way such as "Some would argue that" or "A critic might object that", followed by a second short sentence that begins the student's reply and stops at a placeholder, for example "However, [your reply and the evidence for it].". Two sentences at most.`
+          : `Expand the passage so its point is fully explained. Keep every sentence the student wrote, in order, and add at most two sentences that explain what is already claimed or say why it matters for the thesis. No more than about half as long again.`;
+      const systemPrompt = `You are a university writing tutor helping a student with a passage they wrote in their own essay. The student will see your words next to theirs and choose whether to use them. Output only valid JSON.
+
+Task: ${task}
+
+Rules:
+- Write in the student's own register and spelling (British or American, as they wrote it). Do not sound more sophisticated than the rest of their writing.
+- You never supply content only the student can know. Where a quotation, a statistic, a source, an example from a text or a named theory is needed, leave a short placeholder in square brackets saying what goes there, for example "[your source]" or "[an example from the text]". Even if you know one that fits, use the placeholder.
+- Never invent sources, quotations, statistics, names, dates or page numbers.
+- Do not repeat what the passage already says.
+- "text" is only the words to add${kind === 'expand' ? ' and keep: the full expanded passage, ready to replace the original' : ', ready to go straight after the passage'}.
+- "why": one short sentence, starting with what the new words do, for example "Explains what the quotation shows, so the point is finished.". Do not say "I".
+- No semicolons, no em dashes.
+
+Return exactly: {"text":"...","why":"..."}`;
+      const userPrompt = `${frame}
+
+SURROUNDING DRAFT (for context only):
+${clean(context, 3000) || '(none)'}
+
+THE PASSAGE:
+${text}`;
+      const known = `${text} ${clean(context, 3000)} ${clean(question, 1500)} ${clean(thesis, 500)}`.toLowerCase();
+      const quoted = (t) => [...t.matchAll(/["“]([^"”]{4,})["”]/g)].some((m) => !/\[[^\]]*\]/.test(m[1]) && !known.includes(m[1].toLowerCase().trim()));
+      const figures = (t) => (t.replace(/\[[^\]]*\]/g, ' ').match(/\b\d[\d,.]*%?/g) || []).some((n) => !known.includes(n.toLowerCase()));
+      const messages = [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }];
+      const ask = async (msgs) => {
+        const completion = await this.openai.chat.completions.create(
+          buildChatParams(model, msgs, isReasoning ? 3500 : 700, isReasoning ? 'low' : null, 0.5, { json: true })
+        );
+        const raw = completionMessageText(completion);
+        const parsed = this._parseJsonObject(raw, `generateWritingHelp:${kind}`);
+        return { text: clean(parsed.text, 3200), why: clean(parsed.why, 240), raw };
+      };
+      let out = await ask(messages);
+      if (!out.text) throw new Error('No suggestion came back. Try again.');
+      if (quoted(out.text) || figures(out.text)) {
+        out = await ask([...messages, { role: 'assistant', content: out.raw }, {
+          role: 'user',
+          content: 'Your version adds a quotation or a figure the student did not write. Put a placeholder in square brackets there instead. Return the JSON again.',
+        }]);
+        // Better no suggestion than a made-up quotation or number in a student's essay.
+        if (!out.text || quoted(out.text) || figures(out.text)) throw new Error('Could not suggest something safe for this passage. Try a shorter selection.');
+      }
+      return { replacement: out.text, why: out.why, mode: kind === 'expand' ? 'replace' : 'after' };
+    }
+
     const passage = clean(selection, 1800);
     if (!passage) throw new Error('Select the sentence you want help with first.');
     if (kind === 'fix') {
@@ -6146,6 +6343,128 @@ ${passage}`;
     const replacement = clean(parsed.replacement, 4000);
     if (!replacement) throw new Error('No suggestion came back. Try again.');
     return { replacement, why: clean(parsed.why, 240) };
+  }
+
+  /**
+   * A small, fast JSON completion for the calls that run while a student is
+   * typing. The model answers without a reasoning pass, which is what keeps
+   * it under a second. If the model is retired or refuses the setting, the
+   * standard model answers instead, so suggestions never just stop working.
+   */
+  async _quickCompletion(messages, maxTokens, temperature) {
+    const model = process.env.OPENAI_SUGGEST_MODEL || STANDARD_MODEL;
+    const isReasoning = /^(gpt-[5-9]|o[0-9])/i.test(model);
+    try {
+      return await this.openai.chat.completions.create(
+        buildChatParams(model, messages, isReasoning ? maxTokens + 200 : maxTokens, isReasoning ? (process.env.OPENAI_SUGGEST_REASONING || 'none') : null, temperature, { json: true })
+      );
+    } catch (err) {
+      const status = err?.status || err?.response?.status;
+      const fallback = STUDY_PACK_MODEL;
+      if ((status !== 404 && status !== 400) || fallback === model) throw err;
+      console.error(`[quick completion] ${model} refused (${status}); using ${fallback}:`, err?.message || err);
+      const reasoning = /^(gpt-[5-9]|o[0-9])/i.test(fallback);
+      return this.openai.chat.completions.create(
+        buildChatParams(fallback, messages, reasoning ? maxTokens + 1500 : maxTokens, reasoning ? 'low' : null, temperature, { json: true })
+      );
+    }
+  }
+
+  /**
+   * The next few words while the student is typing: the rest of the sentence
+   * they are in, or the one sentence that follows. Shown in grey and taken
+   * with Tab. Small and fast on purpose: it runs on every pause.
+   */
+  async generateSuggestion({ question = '', thesis = '', heading = '', goal = '', before = '' }) {
+    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your_openai_api_key_here') {
+      throw new Error('OpenAI API key not configured');
+    }
+    const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const text = typeof before === 'string' ? before.slice(-1400) : '';
+    const midSentence = /[^\s.!?:"”’)\]]\s*$/.test(text) && text.trim().length > 0;
+    const systemPrompt = `You complete a student's essay as they type, the way a phone suggests the next words. Output only valid JSON.
+
+${midSentence
+    ? 'The student is in the middle of a sentence. Give the words that finish THAT sentence: at most 18 words, ending with a full stop. Do not repeat any of the words already typed.'
+    : 'The student has just finished a sentence, or the paragraph is empty. Give the ONE sentence that should come next: at most 28 words.'}
+
+Rules:
+- Carry on in the student's own voice, vocabulary level and spelling.
+- Follow the paragraph's purpose and the thesis when they are given.
+- Never invent a source, quotation, statistic, name, date or page number. If the next words need evidence only the student has, write up to it and stop, or use a short placeholder in square brackets such as [your example].
+- Plain words. No semicolons, no em dashes.
+- If nothing sensible can be suggested, return an empty string.
+
+Return exactly: {"text":"..."}`;
+    const userPrompt = `ESSAY QUESTION: ${clean(question, 600) || '(not given)'}
+THESIS: ${clean(thesis, 400) || '(not given)'}
+THIS PARAGRAPH: ${clean(heading, 120) || '(untitled)'}${clean(goal, 300) ? `\nWHAT IT SHOULD DO: ${clean(goal, 300)}` : ''}
+
+THE DRAFT UP TO THE CURSOR:
+${text || '(the paragraph is empty)'}`;
+    const completion = await this._quickCompletion([{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }], 120, 0.4);
+    let out = '';
+    try { out = clean(this._parseJsonObject(completionMessageText(completion), 'generateSuggestion').text, 320); } catch { return ''; }
+    out = out.replace(/\s+/g, ' ').replace(/[;—]/g, ',');
+    if (!out) return '';
+    // A made-up quotation or number never reaches the page.
+    const known = `${text} ${clean(question, 600)} ${clean(thesis, 400)}`.toLowerCase();
+    if ([...out.matchAll(/["“]([^"”]{4,})["”]/g)].some((m) => !known.includes(m[1].toLowerCase().trim()))) return '';
+    if ((out.replace(/\[[^\]]*\]/g, ' ').match(/\b\d[\d,.]*%?/g) || []).some((n) => !known.includes(n))) return '';
+    // Words the student already typed are not suggested back to them.
+    const tail = text.trim().split(/\s+/).slice(-6).join(' ').toLowerCase();
+    if (tail && out.toLowerCase().startsWith(tail)) out = out.slice(tail.length).trim();
+    if (out.split(' ').length > 34) out = `${out.split(' ').slice(0, 34).join(' ')}`;
+    return out;
+  }
+
+  /**
+   * Search words for a paper database, from the sentence a student wants
+   * evidence for. The model only writes the search: the sources themselves
+   * come from Crossref (see sourceSearchService).
+   */
+  async sourceQueries({ claim = '', question = '', thesis = '' }) {
+    const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    const fallback = [clean(claim, 200) || clean(question, 200)].filter(Boolean);
+    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your_openai_api_key_here') return fallback;
+    try {
+      const completion = await this._quickCompletion([
+          { role: 'system', content: 'You turn a sentence from a student essay into search words for a database of academic papers and books. Output only valid JSON: {"queries":["...","..."]}. Give exactly 2 different searches of 2 to 5 words each. Every search MUST name the text, author, theory, event or field the essay is about (for example "Macbeth", "Treaty of Versailles", "social media regulation"), then one or two words for the angle. Use words a scholar would put in a title. No quotation marks, no boolean operators, no filler words.' },
+          { role: 'user', content: `ESSAY QUESTION: ${clean(question, 600) || '(not given)'}\nTHESIS: ${clean(thesis, 400) || '(not given)'}\n\nSENTENCE THAT NEEDS A SOURCE:\n${clean(claim, 900) || '(none: find sources for the essay question)'}` },
+        ], 150, 0.2);
+      const parsed = this._parseJsonObject(completionMessageText(completion), 'sourceQueries');
+      const queries = (Array.isArray(parsed.queries) ? parsed.queries : []).map((q) => clean(q, 120).replace(/["()]/g, '')).filter((q) => q.split(' ').length >= 2).slice(0, 2);
+      return queries.length ? queries : fallback;
+    } catch (err) {
+      console.error('sourceQueries failed:', err?.message || err);
+      return fallback;
+    }
+  }
+
+  /**
+   * Which of the records a search returned are really about the student's
+   * point. The model only chooses from the list it is given, by number: it
+   * cannot add, rename or describe a source. Returns the kept records, most
+   * useful first. If the model cannot be reached, the list is returned as it
+   * came from the database.
+   */
+  async pickSources({ claim = '', question = '', candidates = [], limit = 6 }) {
+    const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+    if (candidates.length === 0) return [];
+    if (!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY === 'your_openai_api_key_here') return candidates.slice(0, limit);
+    try {
+      const listing = candidates.map((c, i) => `${i + 1}. ${c.title} (${c.year})${c.container ? `, ${c.container}` : ''}`).join('\n');
+      const completion = await this._quickCompletion([
+        { role: 'system', content: 'A student needs sources for a point in an essay. From the numbered list of published works, choose the ones that are genuinely about the same subject and could support or challenge the point. Reject anything on a different subject that only shares a word (for example a medical paper by an author called Macbeth, or a criminology paper for a Shakespeare essay). Output only valid JSON: {"keep":[3,1]} with the numbers of the works to keep, most useful first, at most ' + limit + '. An empty list is the right answer when nothing fits.' },
+        { role: 'user', content: `ESSAY QUESTION: ${clean(question, 600) || '(not given)'}\nTHE POINT THAT NEEDS A SOURCE: ${clean(claim, 900) || '(the essay question itself)'}\n\nWORKS:\n${listing}` },
+      ], 120, 0);
+      const parsed = this._parseJsonObject(completionMessageText(completion), 'pickSources');
+      const keep = (Array.isArray(parsed.keep) ? parsed.keep : []).map((n) => Math.round(Number(n)) - 1).filter((n, i, all) => n >= 0 && n < candidates.length && all.indexOf(n) === i);
+      return keep.slice(0, limit).map((n) => candidates[n]);
+    } catch (err) {
+      console.error('pickSources failed:', err?.message || err);
+      return candidates.slice(0, limit);
+    }
   }
 
   /**

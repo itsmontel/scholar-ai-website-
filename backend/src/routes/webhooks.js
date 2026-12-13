@@ -167,6 +167,15 @@ async function handleCheckoutSessionCompleted(session) {
     );
     await persistLibraryForeverIfPaid(user.id, plan);
 
+    // Funnel: a trial or a paid plan started. Recorded here as well as on
+    // customer.subscription.created, because the first trial (2026-12-13)
+    // came through this handler only. Count distinct users when reading.
+    require('./events').recordServerEvent(
+      subscription.status === 'trialing' ? 'trial_started' : 'subscription_started',
+      user.id,
+      { plan, status: subscription.status, source: 'checkout' },
+    );
+
     // Record subscription in database using PostgreSQL
     try {
       const cancelAtPeriodEnd = Boolean(subscription.cancel_at_period_end);

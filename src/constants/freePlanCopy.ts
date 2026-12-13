@@ -47,7 +47,7 @@ export const TRIAL_CTA_FOOTNOTE_LONG =
 /** Bullet list for pricing cards, billing plan picker, landing pricing grid */
 export const FREE_PLAN_FEATURE_BULLETS = [
   '4 credits a month: an essay grade costs 2, a study pack 1',
-  'Essay writer: 2 outlines and 10 writing helps a month',
+  'Essay writer: 2 outlines a month, a coach for your first paragraph and 5 sentence suggestions a day (15 a month)',
   'Word and PDF export, and citations in all six styles',
   'Study packs: the first quarter of the lesson, flashcards and quiz',
   'Essay feedback on the first quarter of every essay, line by line',

@@ -1272,3 +1272,39 @@ html.dark .landing-hero-grid-animate {
 }
 .dark .ws-locked-text { text-shadow: 0 0 7px rgba(231, 229, 228, 0.55); }
 .ws-lock-slot { margin: 2rem 0; }
+
+/* Essay writer: the next sentence in grey at the cursor (Tab takes it), the
+   coach card's slot under a heading, and a green, amber or red dot beside a
+   heading whose paragraph has been checked. None of it is part of the essay. */
+.ws-ghost { color: #A8A29E; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.dark .ws-ghost { color: #78716C; }
+.ws-ghost-key {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid #E4D4F8;
+  border-radius: 7px;
+  background: #F3EAFF;
+  color: #7733B5;
+  font: 800 11px/1.5 "Nunito", system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  vertical-align: 0.12em;
+  white-space: nowrap;
+}
+.dark .ws-ghost-key { border-color: #57534E; background: #292524; color: #C9A0F0; }
+.ws-coach-slot { margin: 0; white-space: normal; }
+.ws-light { position: relative; }
+.ws-light::before {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: 0.5em;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  transition: background-color 0.3s ease, opacity 0.3s ease;
+}
+.ws-light-ok::before { background: #58CC02; }
+.ws-light-near::before { background: #FF9600; }
+.ws-light-work::before { background: #FF4B4B; }
+.ws-light-stale::before { opacity: 0.35; }
