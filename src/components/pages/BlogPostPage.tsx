@@ -185,6 +185,32 @@ const BlogPostPage: React.FC<BlogPostPageProps> = ({ onNavigate, user, onLogout 
           { '@type': 'Question', name: "What if I have too much material and not enough time?", acceptedAnswer: { '@type': 'Answer', text: "Prioritize. Focus on the concepts that show up most often in past exams or that your professor emphasized. Use active recall on the high-yield material first. A quiz on the most important 20 percent of the content will help more than passive reading of everything. WriteScholar can generate quizzes and flashcards quickly so you can test yourself on the material that matters most." } },
         ],
       });
+    } else if (post.slug === 'how-to-make-flashcards-that-work') {
+      injectJsonLd('blog-post-faq', {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: [
+          { '@type': 'Question', name: "How many flashcards should I make per topic?", acceptedAnswer: { '@type': 'Answer', text: "Make a card only for things you could be asked and might forget. For one lecture or chapter, 15 to 30 cards is a manageable starting point. If you have far more than that, you are probably copying your notes instead of choosing what matters." } },
+          { '@type': 'Question', name: "How often should I review flashcards?", acceptedAnswer: { '@type': 'Answer', text: "Review new cards the same day, again the next day, then after a few days, then after about a week. Cards you get wrong go back to daily review. Short sessions on several days work better than one long session." } },
+          { '@type': 'Question', name: "Are paper or digital flashcards better?", acceptedAnswer: { '@type': 'Answer', text: "Both work, because the benefit comes from recalling the answer. Paper is good for small decks and diagrams, and has no notifications. Digital is better for large decks, because an app can schedule the reviews and you always have the cards with you." } },
+          { '@type': 'Question', name: "What should you not put on a flashcard?", acceptedAnswer: { '@type': 'Answer', text: "Leave out whole paragraphs, lists of more than three or four items, and anything you do not understand yet. A card with several facts on it is hard to mark as right or wrong, so split it into smaller cards." } },
+          { '@type': 'Question', name: "Is it better to make your own flashcards or use ready-made ones?", acceptedAnswer: { '@type': 'Answer', text: "Making your own helps you decide what matters and put it in your own words. Ready-made or generated cards save time when you have a lot to cover. If you use them, check them against your notes, then delete or rewrite any that do not match your course." } },
+          { '@type': 'Question', name: "Do flashcards work for essay subjects?", acceptedAnswer: { '@type': 'Answer', text: "Yes, for the raw material: dates, key terms, quotations, theorists and the main point of each text. They will not teach you to build an argument, so use them alongside timed plans and practice questions." } },
+        ],
+      });
+    } else if (post.slug === 'how-to-find-credible-sources-for-an-essay') {
+      injectJsonLd('blog-post-faq', {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: [
+          { '@type': 'Question', name: "Where can I find credible sources for an essay for free?", acceptedAnswer: { '@type': 'Answer', text: "Start with your library's search page and databases, which your university already pays for. Google Scholar is free for everyone, and many papers it finds have a free PDF version linked beside them. Open-access journals, government statistics sites and university press books are also good places to look." } },
+          { '@type': 'Question', name: "How do I know if a source is credible?", acceptedAnswer: { '@type': 'Answer', text: "Check who wrote it and what qualifies them, who published it and whether it was reviewed, when it was published, what evidence it gives, and why it exists. Then search for the author and the publisher in a new tab to see what other people say about them. A peer-reviewed article in a recognised journal usually passes all of these at once." } },
+          { '@type': 'Question', name: "Can I use Wikipedia as a source?", acceptedAnswer: { '@type': 'Answer', text: "Most instructors will not accept Wikipedia as a cited source, but it is a good place to start. Read the article for an overview, then follow its footnotes to the books and papers it is based on, read those, and cite them instead." } },
+          { '@type': 'Question', name: "Can I use ChatGPT to find sources?", acceptedAnswer: { '@type': 'Answer', text: "Not on its own. Chatbots can list books and articles that sound real but do not exist, or attach the wrong author or year to a real one. Use a database or a tool that searches a real index of published work, and open every source before you cite it." } },
+          { '@type': 'Question', name: "How many sources should an essay have?", acceptedAnswer: { '@type': 'Answer', text: "Follow your assignment brief first. If it says nothing, a rough rule of thumb is about one source for every 200 to 300 words, so a 1,500-word essay might use five to eight. Quality matters more than the count: a few strong, relevant sources beat a long list you barely used." } },
+          { '@type': 'Question', name: "What is a peer-reviewed source?", acceptedAnswer: { '@type': 'Answer', text: "A peer-reviewed source is an article that other experts in the field checked before it was published. Most academic journals use peer review. In library databases you can usually tick a box to show only peer-reviewed results." } },
+        ],
+      });
     } else if (post.slug === 'how-to-start-an-essay-step-by-step') {
       injectJsonLd('blog-post-faq', {
         '@context': 'https://schema.org',

@@ -29,6 +29,36 @@ export const BLOG_DEFAULT_AUTHOR_BIO =
 
 export const blogPostList: BlogPostMeta[] = [
   {
+    slug: 'how-to-make-flashcards-that-work',
+    title: 'How to Make Flashcards That Actually Work (With Examples)',
+    description:
+      'How to make flashcards that actually work: 8 rules with weak and strong examples, how often to review them, the box system, and a one-week plan before an exam.',
+    date: '2026-12-22',
+    author: 'WriteScholar Team',
+    readTime: '7 min read',
+    category: 'Study skills',
+    keyTakeaways: [
+      'Put one question and one short answer on each card, in your own words. If a card has several facts on it, split it.',
+      'Answer out loud before you flip, count "sort of knew it" as wrong, and shuffle the deck every time.',
+      'Review wrong cards daily and right cards less often, over several days. Three boxes are all the system you need.',
+    ],
+  },
+  {
+    slug: 'how-to-find-credible-sources-for-an-essay',
+    title: 'How to Find Credible Sources for an Essay (and Know They Are Real)',
+    description:
+      'How to find credible sources for an essay: where to search, how to judge a source in two minutes, why not to ask a chatbot for references, and how to track citations as you go.',
+    date: '2026-12-22',
+    author: 'WriteScholar Team',
+    readTime: '8 min read',
+    category: 'Guides',
+    keyTakeaways: [
+      'Search your reading list, library databases and Google Scholar before the open web, and use the claim you need to support as your search words, not the topic.',
+      'Judge a source by who wrote it, who published it, when, what evidence it gives and why it exists, then search for the author in a new tab before trusting it.',
+      'Never cite a source you have not opened: chatbots can invent references, so take sources from a real index and record the citation details the moment you use one.',
+    ],
+  },
+  {
     slug: 'how-to-start-an-essay-step-by-step',
     title: 'How to Start an Essay: A Step-by-Step Guide',
     description:

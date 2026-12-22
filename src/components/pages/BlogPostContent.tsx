@@ -266,6 +266,364 @@ const BlogPostContent: React.FC<BlogPostContentProps> = ({ slug, onNavigate }) =
         </>
       );
 
+    case 'how-to-make-flashcards-that-work':
+      return (
+        <>
+          <p className={p}>
+            You spend a whole evening making eighty beautiful flashcards. You flip through them, everything looks familiar, and then the exam asks a question and your mind is empty. The cards were not the problem. The way they were written, and the way you used them, was.
+          </p>
+          <p className={p}>
+            Good flashcards do one job: they make you pull an answer out of your memory before you see it. This guide shows how to write cards that do that, with weak and strong examples, and how often to review them so the answers are still there on exam day.
+          </p>
+
+          <h2 className={h2}>How to make flashcards that work: the short version</h2>
+          <p className={p}>
+            <strong>Put one question on the front and one short answer on the back, write it in your own words, say the answer out loud before you flip, and review the cards you get wrong more often than the ones you get right.</strong> Spread the reviews over several days instead of doing them all at once.
+          </p>
+
+          <h2 className={h2}>Why flashcards work (when they do)</h2>
+          <p className={p}>
+            Flashcards combine two of the best-supported study methods there are. The first is <strong>active recall</strong>: trying to remember something strengthens the memory more than reading it again. The second is <strong>spaced repetition</strong>: coming back to it after a gap, just as you are starting to forget.
+          </p>
+          <p className={p}>
+            A 2013 review by <a href="https://doi.org/10.1177/1529100612453266" target="_blank" rel="noopener noreferrer" className={internalLink}>Dunlosky and colleagues</a> compared ten common study techniques. Practice testing and spreading study over time were the two it rated most useful. Highlighting and rereading were rated low.
+          </p>
+          <p className={p}>
+            That also explains why flashcards fail. If you flip the card before you have tried to answer, you are only rereading, one small rectangle at a time.
+          </p>
+
+          <h2 className={h2}>8 rules for writing good flashcards</h2>
+
+          <h3 className={h3}>1. One card, one fact</h3>
+          <p className={p}>
+            This is the rule that fixes most bad decks. If the answer has four parts and you remember three, did you get it right? You cannot tell, so you cannot review it properly. Split it.
+          </p>
+          <p className={p}>
+            <strong>Weak:</strong> &quot;Photosynthesis&quot; on the front, a full paragraph on the back.
+          </p>
+          <p className={p}>
+            <strong>Strong:</strong> &quot;Where in the chloroplast do the light reactions happen?&quot; Back: &quot;The thylakoid membranes.&quot; Then a separate card: &quot;Which two energy carriers do the light reactions make?&quot; Back: &quot;ATP and NADPH.&quot;
+          </p>
+
+          <h3 className={h3}>2. Ask a question, not a heading</h3>
+          <p className={p}>
+            A single word on the front does not tell you what to recall. A question does.
+          </p>
+          <p className={p}>
+            <strong>Weak:</strong> &quot;Article 231&quot;
+          </p>
+          <p className={p}>
+            <strong>Strong:</strong> &quot;What did Article 231 of the Treaty of Versailles make Germany accept?&quot; Back: &quot;Responsibility for the loss and damage of the war.&quot;
+          </p>
+
+          <h3 className={h3}>3. Use your own words</h3>
+          <p className={p}>
+            Copying a definition from the textbook takes no thought. Rewriting it does, and it shows you straight away if you do not understand it. If you cannot put the idea in plain words, go back to your notes before you make the card.
+          </p>
+
+          <h3 className={h3}>4. Ask why and how, not only what</h3>
+          <p className={p}>
+            Exams rarely stop at definitions. For every few &quot;what is&quot; cards, add one that asks for a reason or a comparison: &quot;Why does a higher interest rate usually reduce borrowing?&quot; or &quot;How is mitosis different from meiosis in the number of cells produced?&quot;
+          </p>
+
+          <h3 className={h3}>5. Try fill-in-the-blank for exact wording</h3>
+          <p className={p}>
+            When the precise word matters, such as a formula, a quotation or a legal test, blank out the key part: &quot;Force equals mass times ____.&quot; They are quick to make and easy to mark.
+          </p>
+
+          <h3 className={h3}>6. Break up long lists</h3>
+          <p className={p}>
+            A card asking for all seven items of anything is a card you will dread. Make one card per item, or learn the list with a mnemonic and put the mnemonic on the card. Our guide to <a href="/blog/how-to-memorize-things-fast" className={internalLink}>memorizing things fast</a> covers mnemonics and the memory palace.
+          </p>
+
+          <h3 className={h3}>7. Add a picture when it helps</h3>
+          <p className={p}>
+            For anatomy, geography, chemistry structures or graphs, a labelled sketch with one label missing beats a written description. A rough drawing is fine. It only has to make sense to you.
+          </p>
+
+          <h3 className={h3}>8. Make cards in both directions when you need both</h3>
+          <p className={p}>
+            Knowing that <em>perro</em> means &quot;dog&quot; does not mean you can produce <em>perro</em> when you need it. For vocabulary and key terms, make one card from term to meaning and another from meaning to term.
+          </p>
+
+          <h2 className={h2}>How to study with flashcards</h2>
+          <p className={p}>
+            <strong>Answer before you flip.</strong> Say it out loud or write it down. &quot;I sort of knew that&quot; counts as wrong. Being strict here is what makes the method work.
+          </p>
+          <p className={p}>
+            <strong>Sort as you go.</strong> Make two piles: right and wrong. Go through the wrong pile again before you stop.
+          </p>
+          <p className={p}>
+            <strong>Shuffle.</strong> If you always see the cards in the same order, you start remembering the order instead of the answers.
+          </p>
+          <p className={p}>
+            <strong>Keep sessions short.</strong> Fifteen to twenty minutes is plenty. Two short sessions on different days beat one long one.
+          </p>
+
+          <h2 className={h2}>The box system: when to review each card</h2>
+          <p className={p}>
+            The easiest way to space your reviews is the Leitner system, named after Sebastian Leitner, who described it in the 1970s. You need three boxes, or three piles with an elastic band around each.
+          </p>
+          <ul className="list-disc pl-6 mb-4 space-y-1 text-stone-600 dark:text-stone-400 leading-relaxed">
+            <li><strong>Box 1, every day:</strong> all new cards start here.</li>
+            <li><strong>Box 2, every three days:</strong> a card moves here when you get it right in box 1.</li>
+            <li><strong>Box 3, once a week:</strong> a card moves here when you get it right in box 2.</li>
+          </ul>
+          <p className={p}>
+            Get a card wrong in any box and it goes back to box 1. You end up spending your time on what you do not know, which is the opposite of what most people do. The gaps are a starting point: shorten them if your exam is close.
+          </p>
+
+          <InlineArt name="flashcard-boxes" alt="Scholar moving a flashcard along three boxes, from a full pink box to a nearly empty green one" />
+
+          <h2 className={h2}>A one-week flashcard plan before an exam</h2>
+          <ul className="list-disc pl-6 mb-4 space-y-1 text-stone-600 dark:text-stone-400 leading-relaxed">
+            <li><strong>Day 1:</strong> make cards for the first half of the material. Go through them once.</li>
+            <li><strong>Day 2:</strong> make cards for the second half. Review yesterday&apos;s cards.</li>
+            <li><strong>Day 3:</strong> review everything and rewrite any card that confuses you.</li>
+            <li><strong>Day 4:</strong> practise with past questions. Turn each gap you find into a new card.</li>
+            <li><strong>Day 5:</strong> review only the cards you have got wrong so far.</li>
+            <li><strong>Day 6:</strong> go through the full deck once, shuffled.</li>
+            <li><strong>Day 7:</strong> a quick pass over the hardest cards, then stop and sleep.</li>
+          </ul>
+          <p className={p}>
+            Several exams at once? Our guide on <a href="/blog/how-to-study-for-finals" className={internalLink}>how to study for finals</a> shows how to split your days between subjects.
+          </p>
+
+          <h2 className={h2}>Paper or digital?</h2>
+          <p className={p}>
+            Both work, because the benefit comes from the recalling. <strong>Paper</strong> suits small decks, diagrams and anyone who gets distracted by a phone. <strong>Digital</strong> suits big decks: the app can handle the scheduling, and you can review on the bus.
+          </p>
+          <p className={p}>
+            If you like writing your own, you can type cards into our <a href="/tools/create-flashcards" onClick={handleNavigate('create-flashcards')} className={internalLink}>flashcard maker</a> and flip through them on screen.
+          </p>
+
+          <h2 className={h2}>Mistakes that waste your time</h2>
+          <p className={p}>
+            <strong>Making cards and never reviewing them.</strong> Making the deck feels productive, but most of the learning happens in the reviews. Leave more time for reviewing than for making.
+          </p>
+          <p className={p}>
+            <strong>Making a card for everything.</strong> Two hundred cards nobody finishes are worse than forty you know. Ask of each one: could this come up, and might I forget it?
+          </p>
+          <p className={p}>
+            <strong>Dropping a card after one right answer.</strong> Once can be luck. Get it right on two or three different days before you retire it.
+          </p>
+          <p className={p}>
+            <strong>Using only flashcards.</strong> They teach you the pieces, not how to use them. Mix in past papers, problems or essay plans.
+          </p>
+
+          <h2 className={h2}>Turn your notes into flashcards</h2>
+          <p className={p}>
+            If the exam is close and typing cards would eat your study time, let your notes do it. <a href="/" onClick={handleNavigate('landing')} className={internalLink}>WriteScholar</a> turns a topic or your own notes into a study pack with flashcards, a quiz, a lesson and games. On the free plan you can open the first quarter of the flashcards, lesson and quiz. Check generated cards against your notes, and rewrite any that do not match how your course puts it.
+          </p>
+          <a href="/" onClick={handleNavigate('landing')} className={ctaButton}>
+            Make a free study pack →
+          </a>
+
+          <BlogFaqAccordion
+            items={[
+              {
+                question: "How many flashcards should I make per topic?",
+                answer:
+                  "Make a card only for things you could be asked and might forget. For one lecture or chapter, 15 to 30 cards is a manageable starting point. If you have far more than that, you are probably copying your notes instead of choosing what matters.",
+              },
+              {
+                question: "How often should I review flashcards?",
+                answer:
+                  "Review new cards the same day, again the next day, then after a few days, then after about a week. Cards you get wrong go back to daily review. Short sessions on several days work better than one long session.",
+              },
+              {
+                question: "Are paper or digital flashcards better?",
+                answer:
+                  "Both work, because the benefit comes from recalling the answer. Paper is good for small decks and diagrams, and has no notifications. Digital is better for large decks, because an app can schedule the reviews and you always have the cards with you.",
+              },
+              {
+                question: "What should you not put on a flashcard?",
+                answer:
+                  "Leave out whole paragraphs, lists of more than three or four items, and anything you do not understand yet. A card with several facts on it is hard to mark as right or wrong, so split it into smaller cards.",
+              },
+              {
+                question: "Is it better to make your own flashcards or use ready-made ones?",
+                answer:
+                  "Making your own helps you decide what matters and put it in your own words. Ready-made or generated cards save time when you have a lot to cover. If you use them, check them against your notes, then delete or rewrite any that do not match your course.",
+              },
+              {
+                question: "Do flashcards work for essay subjects?",
+                answer:
+                  "Yes, for the raw material: dates, key terms, quotations, theorists and the main point of each text. They will not teach you to build an argument, so use them alongside timed plans and practice questions.",
+              },
+            ]}
+          />
+        </>
+      );
+
+    case 'how-to-find-credible-sources-for-an-essay':
+      return (
+        <>
+          <p className={p}>
+            You have a thesis and a plan, and now every paragraph needs something behind it. So you search, open twenty tabs, and end up with a blog post, a news article from 2011 and a PDF you cannot tell anything about. Finding sources is not the hard part. Finding ones your marker will trust is.
+          </p>
+          <p className={p}>
+            This guide covers where to look, how to judge what you find in about two minutes, and how to keep track of it all so the reference list is easy at the end. One example essay runs through it: <em>&quot;Should social media be regulated to protect teenagers?&quot;</em>
+          </p>
+
+          <h2 className={h2}>How to find credible sources: the short version</h2>
+          <p className={p}>
+            <strong>Search your reading list, your library and Google Scholar before the open web, use the claim you need to support as your search words, judge each source by who wrote it, who published it, when, and what evidence it gives, and record the citation details the moment you decide to use something.</strong> Read the source itself before you cite it, never just a summary of it.
+          </p>
+
+          <h2 className={h2}>What counts as a credible source?</h2>
+          <p className={p}>
+            A credible source is one where you can see who is responsible for it, what qualifies them, and what evidence they used. For most university essays, the sources that pass that test most easily are:
+          </p>
+          <ul className="list-disc pl-6 mb-4 space-y-1 text-stone-600 dark:text-stone-400 leading-relaxed">
+            <li><strong>Peer-reviewed journal articles:</strong> checked by other experts before publication. The standard source for most subjects.</li>
+            <li><strong>Academic books:</strong> especially from university presses, and chapters in edited collections.</li>
+            <li><strong>Official data and reports:</strong> government statistics and reports from recognised public bodies.</li>
+            <li><strong>Primary sources:</strong> the novel, poem, speech, letter, law or dataset your essay is about.</li>
+          </ul>
+          <p className={p}>
+            Quality newspapers and expert-written websites can work for recent events or background, but check your brief: many courses expect most of your sources to be scholarly. Personal blogs, anonymous pages and sites selling something are rarely worth citing.
+          </p>
+
+          <h2 className={h2}>Where to look, in order</h2>
+          <h3 className={h3}>1. Your reading list and lecture slides</h3>
+          <p className={p}>
+            The sources your instructor already chose are ones they trust, and using them shows you did the reading. Their reference lists are also the fastest route to more sources on the same topic.
+          </p>
+          <h3 className={h3}>2. Your library&apos;s search page and databases</h3>
+          <p className={p}>
+            Your library pays for databases you could not use for free on your own, such as JSTOR, PsycINFO and Web of Science. Others, like PubMed for medicine and health, are free for anyone. Subject databases focus on published research, so most of what you find there is citable. Use the filters: tick &quot;peer-reviewed&quot;, limit the years, and choose the article type. If you are not sure which database fits your subject, ask a librarian. Helping students with this is their job.
+          </p>
+          <h3 className={h3}>3. Google Scholar</h3>
+          <p className={p}>
+            Google Scholar searches academic papers and books across publishers. Two features save a lot of time. &quot;Cited by&quot; under each result shows newer work that built on it, which is how you find the current debate. And the link beside a result often leads to a free full-text version. If you link your library in the settings, you also get access to what your university subscribes to.
+          </p>
+          <h3 className={h3}>4. Wikipedia, as a map only</h3>
+          <p className={p}>
+            Wikipedia is useful for an overview and for its footnotes. Read the article, follow the references at the bottom to the books and papers it relies on, read those, and cite them. Do not cite Wikipedia itself unless your instructor says it is fine.
+          </p>
+
+          <InlineArt name="citation" alt="Scholar tying a quote to its source book with a ribbon" />
+
+          <h2 className={h2}>Search with your thesis, not your topic</h2>
+          <p className={p}>
+            Typing your topic into a database returns thousands of results about everything. Searching for the claim you need to support returns far fewer, and far better ones. Take each point in your outline and turn it into two to five search words: the subject, then the angle.
+          </p>
+          <p className={p}>
+            <strong>Weak search:</strong> social media
+          </p>
+          <p className={p}>
+            <strong>Strong searches:</strong> adolescent social media sleep · social media regulation children · teenage social media anxiety
+          </p>
+          <p className={p}>
+            Use the words researchers put in titles. Academics often write &quot;adolescent&quot; where you would say &quot;teenager&quot;. Put a phrase in quotation marks to keep the words together, and when one search finds a great paper, look at its keywords and reference list and search again with those.
+          </p>
+
+          <h2 className={h2}>How to judge a source in two minutes</h2>
+          <p className={p}>
+            You do not need to read a whole article to decide whether it is worth reading. Ask five questions, adapted from what librarians call the CRAAP test (currency, relevance, authority, accuracy and purpose):
+          </p>
+          <ul className="list-disc pl-6 mb-4 space-y-1 text-stone-600 dark:text-stone-400 leading-relaxed">
+            <li><strong>Who wrote it?</strong> Is there a named author, and what qualifies them on this subject?</li>
+            <li><strong>Who published it?</strong> A journal, a university press or a government body, or a site with no clear owner?</li>
+            <li><strong>When?</strong> Does the date matter for your topic? Research on social media from 2010 describes a very different internet.</li>
+            <li><strong>What is the evidence?</strong> Does it cite its own sources, explain its method, and show its data?</li>
+            <li><strong>Why does it exist?</strong> To inform, to argue a case, or to sell something?</li>
+          </ul>
+          <p className={p}>
+            Then do what fact-checkers call lateral reading: open a new tab and search for the author or the organisation. If nobody independent says anything about them, or what they say is not good, move on.
+          </p>
+          <p className={p}>
+            For a journal article, read the abstract, the headings and the conclusion before deciding. That takes a few minutes and tells you whether the paper is relevant and actually says what you need. If it does, read it properly before you quote it.
+          </p>
+
+          <h2 className={h2}>Why you should not ask a chatbot for sources</h2>
+          <p className={p}>
+            AI chatbots are useful for many things, but listing sources from memory is not one of them. They can produce a reference with a real-sounding author, a plausible journal and page numbers for a paper that does not exist, or attach the wrong year to a real one. Citing a source you have not seen, and that may not exist, is a quick way to lose marks and trust, and it can raise academic integrity questions.
+          </p>
+          <p className={p}>
+            The safe rule is simple: every source in your essay should be one you found in a real index of published work and opened yourself. That is why the Essay Writer&apos;s &quot;Find evidence&quot; button searches Crossref, a public index of published research, instead of asking an AI to remember papers. Every result comes from a real record with a DOI you can open. It still cannot read the paper for you, so check it says what you think before you cite it.
+          </p>
+
+          <h2 className={h2}>Keep track as you go</h2>
+          <p className={p}>
+            The moment you decide to use a source, write down everything a reference needs: authors, year, title, the journal or publisher, volume, issue, pages and the DOI or link. Note the page number of anything you might quote. A few seconds now saves a long hunt the night before the deadline.
+          </p>
+          <p className={p}>
+            For each source, add one line saying which paragraph of your outline it supports and what it covers. For example: <em>Hartwell et al. (2024), BMJ, on smartphones, social media and teenage mental health. Use in paragraph 2.</em> When you start writing, you will know where every source goes.
+          </p>
+          <p className={p}>
+            Then cite as you write rather than at the end. Our <a href="/tools/citation-generator" className={internalLink}>citation generator</a> formats references in APA, MLA, Chicago, Harvard, IEEE and Vancouver, and the guide to <a href="/blog/mla-vs-apa-vs-chicago-citation-style" className={internalLink}>MLA vs APA vs Chicago</a> explains which style your course is likely to use.
+          </p>
+
+          <InlineArt name="plagiarism" alt="Scholar checking a highlighted passage against its original source" />
+
+          <h2 className={h2}>How many sources do you need?</h2>
+          <p className={p}>
+            Your brief comes first. If it names a number, use it. If it does not, a rough rule of thumb is one source for every 200 to 300 words, so a 1,500-word essay might draw on five to eight. Each body paragraph usually needs at least one.
+          </p>
+          <p className={p}>
+            More is not automatically better. Markers notice a reference list of fifteen items where only three are discussed. Use fewer sources well: say what each one shows, and how it supports or complicates your argument.
+          </p>
+
+          <h2 className={h2}>Common mistakes</h2>
+          <p className={p}>
+            <strong>Citing the abstract instead of the paper.</strong> Abstracts leave out limits and nuance. If you only read the abstract, you can easily claim more than the paper does.
+          </p>
+          <p className={p}>
+            <strong>Searching only for agreement.</strong> Strong essays deal with the best evidence against them. Search for the other side of your argument too, and answer it.
+          </p>
+          <p className={p}>
+            <strong>Citing something you only saw quoted.</strong> If an article quotes a study you did not read, either find and read the study, or cite it as quoted in the article, following your style&apos;s rule for secondary sources.
+          </p>
+          <p className={p}>
+            <strong>Leaving citations until the end.</strong> That is how sources get lost and quotations end up unattributed. Our guide to <a href="/blog/how-to-avoid-plagiarism" className={internalLink}>avoiding plagiarism</a> covers why that matters.
+          </p>
+
+          <h2 className={h2}>Find sources for your own essay</h2>
+          <p className={p}>
+            Paste your essay question below. The Essay Writer builds an outline with a goal for every paragraph, and when a paragraph needs evidence, &quot;Find evidence&quot; searches real published work for that point and cites it in your style. The outline is free; finding sources comes with the free trial. If you have not planned the essay yet, start with our <a href="/blog/how-to-start-an-essay-step-by-step" className={internalLink}>step-by-step guide to starting an essay</a>.
+          </p>
+
+          <BlogEssayQuestionBox onNavigate={onNavigate} source="how-to-find-credible-sources-for-an-essay" />
+
+          <BlogFaqAccordion
+            items={[
+              {
+                question: "Where can I find credible sources for an essay for free?",
+                answer:
+                  "Start with your library's search page and databases, which your university already pays for. Google Scholar is free for everyone, and many papers it finds have a free PDF version linked beside them. Open-access journals, government statistics sites and university press books are also good places to look.",
+              },
+              {
+                question: "How do I know if a source is credible?",
+                answer:
+                  "Check who wrote it and what qualifies them, who published it and whether it was reviewed, when it was published, what evidence it gives, and why it exists. Then search for the author and the publisher in a new tab to see what other people say about them. A peer-reviewed article in a recognised journal usually passes all of these at once.",
+              },
+              {
+                question: "Can I use Wikipedia as a source?",
+                answer:
+                  "Most instructors will not accept Wikipedia as a cited source, but it is a good place to start. Read the article for an overview, then follow its footnotes to the books and papers it is based on, read those, and cite them instead.",
+              },
+              {
+                question: "Can I use ChatGPT to find sources?",
+                answer:
+                  "Not on its own. Chatbots can list books and articles that sound real but do not exist, or attach the wrong author or year to a real one. Use a database or a tool that searches a real index of published work, and open every source before you cite it.",
+              },
+              {
+                question: "How many sources should an essay have?",
+                answer:
+                  "Follow your assignment brief first. If it says nothing, a rough rule of thumb is about one source for every 200 to 300 words, so a 1,500-word essay might use five to eight. Quality matters more than the count: a few strong, relevant sources beat a long list you barely used.",
+              },
+              {
+                question: "What is a peer-reviewed source?",
+                answer:
+                  "A peer-reviewed source is an article that other experts in the field checked before it was published. Most academic journals use peer review. In library databases you can usually tick a box to show only peer-reviewed results.",
+              },
+            ]}
+          />
+        </>
+      );
+
     case 'how-to-start-an-essay-step-by-step':
       return (
         <>

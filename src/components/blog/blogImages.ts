@@ -11,6 +11,8 @@
  * the site-wide OG image, so adding a post never requires artwork first.
  */
 const SLUGS_WITH_ART = new Set<string>([
+  'how-to-make-flashcards-that-work',
+  'how-to-find-credible-sources-for-an-essay',
   'how-to-start-an-essay-step-by-step',
   'how-to-write-effectively',
   'how-to-memorize-things-fast',
